@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from 'react';
-import { useParams, useLocation, Navigate } from 'react-router-dom';
-import { MapPin, Search, Loader2, ChevronRight, ChevronLeft, Sparkles } from 'lucide-react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { useParams, useLocation, useNavigate, Navigate, Link } from 'react-router-dom';
+import { MapPin, Search, Loader2, ChevronRight, ChevronLeft, Sparkles, Check, CloudOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 // DND-KIT IMPORTS
@@ -22,54 +22,269 @@ import { LocalInfoView } from './LocalInfoView';
 import { useTripWeather } from '../hooks/useTripWeather';
 import { useCountryCode } from '../hooks/useCountryCode';
 import { suggestPackingItems } from '../services/tripInfoApi';
-import { getTripBudgetItems, getTripById, getTripPackingItems } from '../mocks/trips';
+import { createTrip, getPackingItems, getTrip, getTripBudget, savePackingItems, saveTripBudget, saveTripDays } from '../services/tripsApi';
+import { ApiError } from '../services/apiClient';
+import { combineSaveStatus, useAutoSave, type SaveStatus } from '../hooks/useAutoSave';
 import { DEFAULT_CENTER, DEFAULT_CURRENCY, DEFAULT_PIN_COLOR, DEFAULT_TOTAL_BUDGET } from '../lib/constants';
 import { generateTripDays } from '../lib/dates';
 import { newId } from '../lib/ids';
 import { biasDeltaForZoom, geocodeAddress, reverseGeocode, searchPlaces, zoomForKind } from '../lib/geocoding';
 import { generateTripPlan } from '../services/assistantApi';
-import type { BudgetItem } from '../types/budget';
+import type { BudgetItem, TripBudget } from '../types/budget';
 import type { ClickedPoint, GeocodedPlace, Place } from '../types/place';
 import type { PackingItem, ScheduleItem, Trip, TripDay } from '../types/trip';
 
-// --- GŁÓWNY KOMPONENT ---
+// ============================================================================
+// Ładowanie podróży i tworzenie nowej
+// ============================================================================
+
+/** Preferencje z kreatora – przydają się do propozycji listy rzeczy. */
+interface TripPreferences {
+  interests: string[];
+  companion?: string;
+}
+
+/** Stan przekazywany po utworzeniu nowej podróży (/planer/nowy → /planer/{id}). */
+interface CreatedTripState {
+  generationError?: string;
+  preferences?: TripPreferences;
+}
+
+interface LoadedTrip {
+  trip: Trip;
+  budget: TripBudget;
+  packing: PackingItem[];
+}
+
+const PLANER_BG = 'h-screen flex items-center justify-center bg-[#FAF9F6] px-4';
+
+/** Planer: /planer/nowy tworzy podróż (z planem AI albo pustą), /planer/{id} ją wczytuje. */
 export function Planer() {
-  const { id } = useParams();
+  const { id = '' } = useParams();
   const location = useLocation();
-  const searchParams = new URLSearchParams(location.search);
-  
-  const isNew = id === 'nowy';
-  // Dane wybranej podróży (do czasu podpięcia REST API – z mocków); dla 'nowy' – z parametrów URL.
-  const trip = isNew ? undefined : getTripById(id);
+  if (id === 'nowy') return <NewTripCreator key={location.key} search={location.search} />;
+  return <TripLoader key={id} tripId={id} />;
+}
 
-  const tripDestination = trip ? trip.location : (searchParams.get('dest') || 'Kraków, Polska');
-  const tripTitle = trip ? trip.title : `Wyjazd: ${tripDestination.split(',')[0]}`;
-  const currency = trip?.currency ?? DEFAULT_CURRENCY;
-  const startDate = trip ? trip.startDate : searchParams.get('start');
-  const endDate = trip ? trip.endDate : searchParams.get('end');
+function TripLoader({ tripId }: { tripId: string }) {
+  const location = useLocation();
+  const [result, setResult] = useState<{ data: LoadedTrip } | { error: string; notFound: boolean } | null>(null);
+  const created = (location.state ?? {}) as CreatedTripState;
 
-  const destLat = trip ? trip.lat : parseFloat(searchParams.get('lat') ?? '');
-  const destLng = trip ? trip.lng : parseFloat(searchParams.get('lng') ?? '');
-  const destZoom = trip ? trip.zoom : zoomForKind(searchParams.get('kind'));
-  const hasDestCoords = !isNaN(destLat) && !isNaN(destLng);
+  useEffect(() => {
+    let cancelled = false;
+    // GET /api/trips/{id}, …/budget, …/packing – równolegle
+    Promise.all([getTrip(tripId), getTripBudget(tripId), getPackingItems(tripId)])
+      .then(([trip, budget, packing]) => {
+        if (!cancelled) setResult({ data: { trip, budget, packing } });
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        const notFound = err instanceof ApiError && err.status === 404;
+        setResult({ error: err instanceof Error ? err.message : 'Nie udało się wczytać podróży.', notFound });
+      });
+    return () => { cancelled = true; };
+  }, [tripId]);
+
+  if (!result) {
+    return (
+      <div className={PLANER_BG} role="status">
+        <div className="flex items-center gap-2 text-sm text-stone-500"><Loader2 className="w-4 h-4 animate-spin" /> Wczytuję podróż…</div>
+      </div>
+    );
+  }
+  if ('error' in result) {
+    if (result.notFound) return <Navigate to="/dashboard" replace />;
+    return (
+      <div className={PLANER_BG}>
+        <div role="alert" className="bg-white rounded-xl border border-stone-200 shadow-md p-6 max-w-sm w-full text-center">
+          <p className="text-sm text-red-600">{result.error}</p>
+          <Link to="/dashboard" className="inline-block mt-4 text-sm font-medium text-zinc-900 underline underline-offset-4">Wróć do listy podróży</Link>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <PlanerWorkspace
+      trip={result.data.trip}
+      initialBudget={result.data.budget}
+      initialPacking={result.data.packing}
+      generationError={created.generationError}
+      preferences={created.preferences}
+    />
+  );
+}
+
+interface CreationResult {
+  trip: Trip;
+  generationError: string;
+  preferences: TripPreferences;
+}
+
+// Zabezpieczenie przed podwójnym utworzeniem podróży (StrictMode uruchamia efekty dwukrotnie).
+const creations = new Map<string, Promise<CreationResult>>();
+
+/** Tworzy podróż z parametrów kreatora (POST /api/trips), opcjonalnie z planem wygenerowanym przez AI. */
+async function createTripFromSearch(search: string): Promise<CreationResult> {
+  const params = new URLSearchParams(search);
+  const destination = params.get('dest') || 'Kraków, Polska';
+  const today = new Date().toISOString().split('T')[0];
+  const startDate = params.get('start') || today;
+  const endDate = params.get('end') || startDate;
+  const urlBudget = parseFloat(params.get('budget') ?? '');
+  const budget = urlBudget > 0 ? urlBudget : DEFAULT_TOTAL_BUDGET;
+  const preferences: TripPreferences = {
+    interests: (params.get('interests') ?? '').split(',').filter(Boolean),
+    companion: params.get('companion') ?? undefined,
+  };
+
+  let lat = parseFloat(params.get('lat') ?? '');
+  let lng = parseFloat(params.get('lng') ?? '');
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    const place = await geocodeAddress(destination).catch(() => null);
+    [lat, lng] = place ? [place.lat, place.lng] : DEFAULT_CENTER;
+  }
+
+  let days = generateTripDays(startDate, endDate);
+  let generationError = '';
+  if (params.get('ai') === '1') {
+    try {
+      days = await generateTripPlan({
+        destination,
+        startDate,
+        endDate,
+        budget,
+        currency: DEFAULT_CURRENCY,
+        pace: (['relaxed', 'balanced', 'intensive'] as const).find(p => p === params.get('pace')) ?? 'balanced',
+        interests: preferences.interests,
+        companion: preferences.companion,
+        notes: params.get('notes') ?? undefined,
+        lat,
+        lng,
+      });
+    } catch (err) {
+      generationError = err instanceof Error ? err.message : 'Nie udało się wygenerować planu.';
+    }
+  }
+
+  const trip = await createTrip({
+    title: `Wyjazd: ${destination.split(',')[0]}`,
+    location: destination,
+    startDate,
+    endDate,
+    imageUrl: '',
+    lat,
+    lng,
+    zoom: zoomForKind(params.get('kind')),
+    budget,
+    currency: DEFAULT_CURRENCY,
+    days,
+  });
+  return { trip, generationError, preferences };
+}
+
+function NewTripCreator({ search }: { search: string }) {
+  const navigate = useNavigate();
+  const [error, setError] = useState('');
+  const wantsAi = new URLSearchParams(search).get('ai') === '1';
+  const destination = (new URLSearchParams(search).get('dest') || '').split(',')[0];
+
+  useEffect(() => {
+    let cancelled = false;
+    let creation = creations.get(search);
+    if (!creation) {
+      creation = createTripFromSearch(search);
+      creations.set(search, creation);
+      creation.finally(() => setTimeout(() => creations.delete(search), 5000));
+    }
+    creation
+      .then(({ trip, generationError, preferences }) => {
+        if (cancelled) return;
+        const state: CreatedTripState = { generationError: generationError || undefined, preferences };
+        navigate(`/planer/${encodeURIComponent(trip.id)}`, { replace: true, state });
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Nie udało się utworzyć podróży.');
+      });
+    return () => { cancelled = true; };
+  }, [search, navigate]);
+
+  return (
+    <div className={PLANER_BG}>
+      {error ? (
+        <div role="alert" className="bg-white rounded-xl border border-stone-200 shadow-md p-6 max-w-sm w-full text-center">
+          <p className="text-sm text-red-600">{error}</p>
+          <Link to="/dashboard" className="inline-block mt-4 text-sm font-medium text-zinc-900 underline underline-offset-4">Wróć do listy podróży</Link>
+        </div>
+      ) : (
+        <div role="status" aria-live="polite" className="bg-white rounded-xl border border-stone-200 shadow-md p-6 max-w-sm w-full text-center">
+          <div className="mx-auto mb-4 w-12 h-12 rounded-full bg-emerald-50 flex items-center justify-center">
+            <Sparkles className="w-6 h-6 text-emerald-600 animate-pulse" />
+          </div>
+          <h2 className="text-lg font-semibold tracking-tight text-zinc-900">{wantsAi ? 'Asystent AI układa Twój plan' : 'Tworzę podróż'}</h2>
+          <p className="text-sm text-stone-500 mt-1">
+            {wantsAi ? `Dobieram atrakcje w ${destination} i układam je w sensowną trasę…` : `Przygotowuję harmonogram wyjazdu do ${destination}…`}
+          </p>
+          <Loader2 className="w-5 h-5 text-stone-500 animate-spin mx-auto mt-4" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// Obszar roboczy planera
+// ============================================================================
+
+const SAVE_LABELS: Record<Exclude<SaveStatus, 'idle'>, string> = {
+  saving: 'Zapisywanie…',
+  saved: 'Zapisano',
+  error: 'Błąd zapisu',
+};
+
+function SaveIndicator({ status }: { status: SaveStatus }) {
+  if (status === 'idle') return null;
+  return (
+    <span
+      role="status"
+      className={`hidden md:flex items-center gap-1.5 text-xs ${status === 'error' ? 'text-red-600' : 'text-stone-500'}`}
+      title={status === 'error' ? 'Zmiany nie zostały zapisane – spróbuj ponownie za chwilę.' : undefined}
+    >
+      {status === 'saving' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+      {status === 'saved' && <Check className="w-3.5 h-3.5 text-emerald-600" />}
+      {status === 'error' && <CloudOff className="w-3.5 h-3.5" />}
+      {SAVE_LABELS[status]}
+    </span>
+  );
+}
+
+interface PlanerWorkspaceProps {
+  trip: Trip;
+  initialBudget: TripBudget;
+  initialPacking: PackingItem[];
+  generationError?: string;
+  preferences?: TripPreferences;
+}
+
+function PlanerWorkspace({ trip, initialBudget, initialPacking, generationError = '', preferences }: PlanerWorkspaceProps) {
+  const tripDestination = trip.location;
+  const tripTitle = trip.title;
+  const currency = initialBudget.currency || trip.currency || DEFAULT_CURRENCY;
+  const startDate: string | null = trip.startDate || null;
+  const endDate: string | null = trip.endDate || null;
+
+  const destLat = trip.lat;
+  const destLng = trip.lng;
+  const destZoom = trip.zoom;
+  const hasDestCoords = Number.isFinite(destLat) && Number.isFinite(destLng);
 
   const [tripDays, setTripDays] = useState<TripDay[]>(() => {
-    if (trip && trip.days.length > 0) return trip.days;
+    if (trip.days.length > 0) return trip.days;
     return generateTripDays(startDate, endDate);
   });
 
-  // Generowanie planu przez Asystenta AI (parametry z PlanTripModal w URL)
-  const wantsAiPlan = isNew && searchParams.get('ai') === '1';
-  const aiPace = (['relaxed', 'balanced', 'intensive'] as const).find(p => p === searchParams.get('pace')) ?? 'balanced';
-  const aiInterests = (searchParams.get('interests') ?? '').split(',').filter(Boolean);
-  const aiCompanion = searchParams.get('companion') ?? undefined;
-  const aiNotes = searchParams.get('notes') ?? undefined;
-  const urlBudget = parseFloat(searchParams.get('budget') ?? '');
-  const initialBudget = trip?.budget ?? (isNew && urlBudget > 0 ? urlBudget : DEFAULT_TOTAL_BUDGET);
-  const aiKey = wantsAiPlan ? location.search : '';
-  const [isGenerating, setIsGenerating] = useState(wantsAiPlan);
-  const [generationError, setGenerationError] = useState('');
-  const canGenerate = !!aiKey && !!startDate && !!endDate;
+  const aiInterests = preferences?.interests ?? [];
+  const aiCompanion = preferences?.companion;
 
   const [activeSection, setActiveSection] = useState<string>('d1');
   const [mapCenter, setMapCenter] = useState<[number, number]>(hasDestCoords ? [destLat, destLng] : DEFAULT_CENTER);
@@ -81,46 +296,6 @@ export function Planer() {
   const { weather, isLoading: isWeatherLoading } = useTripWeather(weatherPoint?.lat ?? null, weatherPoint?.lng ?? null, startDate, endDate);
   // Kraj celu ze współrzędnych – działa dla dowolnego miejsca, niezależnie od wpisanej nazwy.
   const countryCode = useCountryCode(weatherPoint?.lat ?? null, weatherPoint?.lng ?? null);
-
-  useEffect(() => {
-    if (!aiKey || !startDate || !endDate) return;
-    let cancelled = false;
-    // Celowe: start generowania po zmianie parametrów URL (synchronizacja z zewnętrznym API).
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setIsGenerating(true);
-    setGenerationError('');
-    generateTripPlan({
-      destination: tripDestination,
-      startDate,
-      endDate,
-      budget: initialBudget,
-      currency,
-      pace: aiPace,
-      interests: aiInterests,
-      companion: aiCompanion,
-      notes: aiNotes,
-      lat: hasDestCoords ? destLat : undefined,
-      lng: hasDestCoords ? destLng : undefined,
-    })
-      .then((days) => {
-        if (cancelled) return;
-        setTripDays(days);
-        setActiveSection('d1');
-        const first = days[0]?.items[0];
-        if (first) {
-          setMapCenter([first.lat, first.lng]);
-          setMapZoom(13);
-        }
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setGenerationError(err instanceof Error ? err.message : 'Nie udało się wygenerować planu.');
-      })
-      .finally(() => {
-        if (!cancelled) setIsGenerating(false);
-      });
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aiKey]);
 
   const [isMapVisible, setIsMapVisible] = useState(true);
   const [isAssistantOpen, setIsAssistantOpen] = useState(false);
@@ -134,10 +309,21 @@ export function Planer() {
 
   const [clickedMapPoint, setClickedMapPoint] = useState<ClickedPoint | null>(null);
 
-  const [totalBudget, setTotalBudget] = useState<number>(initialBudget);
-  const [customBudgetItems, setCustomBudgetItems] = useState<BudgetItem[]>(() => getTripBudgetItems(trip?.id));
+  const [totalBudget, setTotalBudget] = useState<number>(initialBudget.totalBudget);
+  const [customBudgetItems, setCustomBudgetItems] = useState<BudgetItem[]>(initialBudget.fixedExpenses);
 
-  const [packingItems, setPackingItems] = useState<PackingItem[]>(() => getTripPackingItems(trip?.id));
+  const [packingItems, setPackingItems] = useState<PackingItem[]>(initialPacking);
+
+  // Automatyczny zapis zmian: PUT …/days, …/budget, …/packing (backend albo tryb demo)
+  const tripId = trip.id;
+  const budgetPayload = useMemo<TripBudget>(
+    () => ({ totalBudget, currency, fixedExpenses: customBudgetItems }),
+    [totalBudget, currency, customBudgetItems],
+  );
+  const daysSave = useAutoSave(tripDays, (days) => saveTripDays(tripId, days));
+  const budgetSave = useAutoSave(budgetPayload, (budget) => saveTripBudget(tripId, budget));
+  const packingSave = useAutoSave(packingItems, (items) => savePackingItems(tripId, items));
+  const saveStatus = combineSaveStatus(daysSave, budgetSave, packingSave);
 
   const isScheduleMode = activeSection.startsWith('d');
 
@@ -403,9 +589,6 @@ export function Planer() {
     }))
   );
 
-  // Nieznane id podróży → wracamy do listy
-  if (!isNew && !trip) return <Navigate to="/dashboard" replace />;
-
   const currentDay = tripDays.find(d => d.id === activeSection);
 
   // Linia trasy aktywnego dnia (kolejność punktów = kolejność w harmonogramie)
@@ -415,13 +598,13 @@ export function Planer() {
 
   // Kontekst podróży przekazywany do Asystenta (z bieżącym stanem dni)
   const assistantTrip: Trip = {
-    id: trip?.id ?? 'nowy',
+    id: trip.id,
     title: tripTitle,
     location: tripDestination,
     startDate: startDate ?? '',
     endDate: endDate ?? '',
-    status: trip?.status ?? 'upcoming',
-    imageUrl: trip?.imageUrl ?? '',
+    status: trip.status,
+    imageUrl: trip.imageUrl,
     lat: hasDestCoords ? destLat : mapCenter[0],
     lng: hasDestCoords ? destLng : mapCenter[1],
     zoom: destZoom,
@@ -447,15 +630,18 @@ export function Planer() {
         title={tripTitle}
         subtitle={<span className="flex items-center gap-1"><MapPin className="w-3 h-3 text-emerald-600" /> {tripDestination}</span>}
         actions={
-          <Button
-            variant={isAssistantOpen ? 'primary' : 'secondary'}
-            size="sm"
-            aria-pressed={isAssistantOpen}
-            onClick={() => setIsAssistantOpen(open => !open)}
-          >
-            <Sparkles className="w-4 h-4" />
-            <span className="hidden sm:block">Asystent AI</span>
-          </Button>
+          <>
+            <SaveIndicator status={saveStatus} />
+            <Button
+              variant={isAssistantOpen ? 'primary' : 'secondary'}
+              size="sm"
+              aria-pressed={isAssistantOpen}
+              onClick={() => setIsAssistantOpen(open => !open)}
+            >
+              <Sparkles className="w-4 h-4" />
+              <span className="hidden sm:block">Asystent AI</span>
+            </Button>
+          </>
         }
       />
 
@@ -471,25 +657,6 @@ export function Planer() {
         </DragOverlay>
         {/* min-h-0: bez tego wiersz rośnie do wysokości treści i kolumny (panel dni, treść) nie przewijają się */}
         <div className="flex-1 min-h-0 flex overflow-clip relative">
-
-          {isGenerating && canGenerate && (
-            <div
-              role="status"
-              aria-live="polite"
-              className={`absolute inset-0 ${LAYER.modal} bg-[#FAF9F6]/90 backdrop-blur-sm flex items-center justify-center px-4`}
-            >
-              <div className="bg-white rounded-xl border border-stone-200 shadow-md p-6 max-w-sm w-full text-center">
-                <div className="mx-auto mb-4 w-12 h-12 rounded-full bg-emerald-50 flex items-center justify-center">
-                  <Sparkles className="w-6 h-6 text-emerald-600 animate-pulse" />
-                </div>
-                <h2 className="text-lg font-semibold tracking-tight text-zinc-900">Asystent AI układa Twój plan</h2>
-                <p className="text-sm text-stone-500 mt-1">
-                  Dobieram atrakcje w {tripDestination.split(',')[0]} i układam je w sensowną trasę…
-                </p>
-                <Loader2 className="w-5 h-5 text-stone-500 animate-spin mx-auto mt-4" />
-              </div>
-            </div>
-          )}
 
           <PlanerSidebar
             dropTargetDayId={dropTargetDayId}
@@ -578,7 +745,7 @@ export function Planer() {
                     ) : activeSection === 'flights-hotel' ? (
                       <FlightsAndHotelView customItems={customBudgetItems} setCustomItems={setCustomBudgetItems} currency={currency} />
                     ) : activeSection === 'budget' ? (
-                      <BudgetView tripId={trip?.id} currency={currency} budget={totalBudget} setBudget={setTotalBudget} customItems={customBudgetItems} setCustomItems={setCustomBudgetItems} scheduleItems={tripDays.flatMap(day => day.items)} />
+                      <BudgetView currency={currency} budget={totalBudget} setBudget={setTotalBudget} customItems={customBudgetItems} setCustomItems={setCustomBudgetItems} scheduleItems={tripDays.flatMap(day => day.items)} />
                     ) : activeSection === 'packing' ? (
                       <PackingView items={packingItems} onToggle={togglePackingItem} onDelete={deletePackingItem} onAdd={addPackingItem} loadSuggestions={loadPackingSuggestions} />
                     ) : activeSection.startsWith('d') && currentDay ? (

@@ -1,12 +1,15 @@
 import { Globe2 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Button } from './ui';
+import { useSession } from '../services/session';
 
 interface NavbarProps {
   onOpenAuth: (mode: 'login' | 'register') => void;
 }
 
 export function Navbar({ onOpenAuth }: NavbarProps) {
+  const navigate = useNavigate();
+  const session = useSession();
   const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
 
   return (
@@ -19,12 +22,20 @@ export function Navbar({ onOpenAuth }: NavbarProps) {
           <span className="text-lg font-semibold tracking-tight text-zinc-900">TravelPlanner</span>
         </Link>
         <div className="flex items-center gap-2">
-          <Button variant="ghost" onClick={() => onOpenAuth('login')} className="hidden sm:inline-flex">
-            Zaloguj się
-          </Button>
-          <Button variant="primary" onClick={() => onOpenAuth('register')}>
-            Załóż konto
-          </Button>
+          {session ? (
+            <Button variant="primary" onClick={() => navigate('/dashboard')}>
+              Moje podróże
+            </Button>
+          ) : (
+            <>
+              <Button variant="ghost" onClick={() => onOpenAuth('login')} className="hidden sm:inline-flex">
+                Zaloguj się
+              </Button>
+              <Button variant="primary" onClick={() => onOpenAuth('register')}>
+                Załóż konto
+              </Button>
+            </>
+          )}
         </div>
       </div>
     </nav>

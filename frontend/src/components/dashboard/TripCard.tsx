@@ -40,7 +40,7 @@ export function TripCard({ trip, index, isMenuOpen, onOpen, onToggleMenu, onDele
       <Card padding="none" hoverable className="overflow-hidden group cursor-pointer flex">
         <div className="w-28 sm:w-32 shrink-0 relative overflow-hidden bg-stone-100">
           <img
-            src={trip.imageUrl}
+            src={trip.imageUrl || FALLBACK_IMAGE}
             alt={trip.title}
             onError={handleImageError}
             className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
@@ -74,7 +74,7 @@ export function TripCard({ trip, index, isMenuOpen, onOpen, onToggleMenu, onDele
                     className="w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-2.5 transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
-                    Przenieś do kosza
+                    Usuń podróż
                   </button>
                 </motion.div>
               )}
