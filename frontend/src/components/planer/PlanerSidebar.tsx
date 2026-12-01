@@ -1,4 +1,4 @@
-import { Wallet, Plane, ListTodo, Map as MapIcon, GripVertical } from 'lucide-react';
+import { Wallet, Plane, ListTodo, Map as MapIcon, GripVertical, Info } from 'lucide-react';
 import { SortableContext, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { DEFAULT_DAY_CLASS } from '../../lib/constants';
@@ -52,7 +52,7 @@ function SortableDayItem(props: SortableDayItemProps) {
 
         <div className="flex items-center gap-1.5 shrink-0">
           <span className="text-[11px] font-medium tabular-nums text-stone-400">
-            {day.date.split('-').slice(1).join('.')}
+            {day.date.split('-').slice(1).reverse().join('.')}
           </span>
           <div {...attributes} {...listeners} onClick={(e) => e.stopPropagation()} className="cursor-grab active:cursor-grabbing p-0.5 text-stone-300 hover:text-zinc-700 rounded outline-none" title="Przesuń dzień" aria-label={`Przesuń dzień: ${dayName}`}>
             <GripVertical className="w-4 h-4" />
@@ -111,6 +111,9 @@ export function PlanerSidebar({ tripDays, activeSection, setActiveSection, onFoc
             </button>
             <button onClick={() => setActiveSection('packing')} className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer select-none ${activeSection === 'packing' ? 'bg-white border border-stone-200 shadow-xs text-zinc-900' : 'border border-transparent text-stone-600 hover:bg-stone-200/50'}`}>
               <ListTodo className="w-4 h-4" /> Lista rzeczy
+            </button>
+            <button onClick={() => setActiveSection('local-info')} className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer select-none ${activeSection === 'local-info' ? 'bg-white border border-stone-200 shadow-xs text-zinc-900' : 'border border-transparent text-stone-600 hover:bg-stone-200/50'}`}>
+              <Info className="w-4 h-4" /> Informacje lokalne
             </button>
           </div>
         </div>

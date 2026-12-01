@@ -55,6 +55,25 @@ export async function postJson<TResponse>(path: string, body: unknown, timeoutMs
   }
 }
 
+/** GET z timeoutem i czytelnym błędem. Zwraca sparsowaną odpowiedź. */
+export async function getJson<TResponse>(path: string, timeoutMs = 15_000): Promise<TResponse> {
+  if (!isApiEnabled) throw new ApiError('Backend wyłączony (brak VITE_API_URL).');
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${API_BASE_URL}${path}`, { signal: controller.signal });
+    if (!res.ok) throw new ApiError(`Błąd serwera (${res.status}).`, res.status);
+    return (await res.json()) as TResponse;
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    if (err instanceof DOMException && err.name === 'AbortError') throw new ApiError('Backend nie odpowiedział w czasie.');
+    throw new ApiError('Nie można połączyć się z backendem.');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Skąd pochodzi ostatnia odpowiedź AI:
  * - `demo`     – backend wyłączony, działają mocki,
