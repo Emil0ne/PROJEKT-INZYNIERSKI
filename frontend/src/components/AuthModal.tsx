@@ -4,15 +4,20 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Globe2, X, Mail, Lock, User as UserIcon, Eye, EyeOff, CheckCircle2, ArrowLeft, AlertCircle } from 'lucide-react';
 import { Button, Input } from './ui';
 import { LAYER } from '../lib/layers';
+import { login, register, requestPasswordReset } from '../services/authApi';
 
 interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialMode: 'login' | 'register' | 'reset';
   onSwitchMode: (mode: 'login' | 'register' | 'reset') => void;
+  /** Dokąd przejść po zalogowaniu (np. strona, na którą próbował wejść niezalogowany użytkownik). */
+  redirectTo?: string;
 }
 
-export function AuthModal({ isOpen, onClose, initialMode, onSwitchMode }: AuthModalProps) {
+export function AuthModal({ isOpen, onClose, initialMode, onSwitchMode, redirectTo = '/dashboard' }: AuthModalProps) {
+  const [email, setEmail] = useState('');
+  const [displayName, setDisplayName] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -31,6 +36,7 @@ export function AuthModal({ isOpen, onClose, initialMode, onSwitchMode }: AuthMo
     if (!isOpen) {
       setPassword('');
       setConfirmPassword('');
+      setDisplayName('');
       setIsLoading(false);
     }
     setAuthError('');
@@ -65,44 +71,40 @@ export function AuthModal({ isOpen, onClose, initialMode, onSwitchMode }: AuthMo
 
   const navigate = useNavigate();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const isPasswordValid = Object.values(validations).every(Boolean);
+
+  // Logowanie / rejestracja / reset przez services/authApi.ts (backend albo tryb demo)
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
     setAuthError('');
     setResetSuccess(false);
 
-    // Symulacja zapytania do API dla Karola
-    setTimeout(() => {
-      setIsLoading(false);
-      
+    if (initialMode === 'register' && !isPasswordValid) {
+      setAuthError('Hasło nie spełnia wszystkich wymagań albo hasła się różnią.');
+      return;
+    }
+
+    setIsLoading(true);
+    try {
       if (initialMode === 'reset') {
-        // TODO (Karol - Backend): POST /api/auth/reset-password
-        // Jeśli 200 OK:
+        await requestPasswordReset(email.trim());
         setResetSuccess(true);
         // Po 3 sekundach wracamy do logowania
         setTimeout(() => {
           onSwitchMode('login');
           setResetSuccess(false);
         }, 3000);
-        
-        // Jeśli błąd (np. brak maila w bazie):
-        // setAuthError('Nie znaleziono konta z takim adresem e-mail.');
-      } else if (initialMode === 'login') {
-        // TODO (Karol - Backend): POST /api/auth/login
-        // Symulacja złego hasła dla testów UI (wpisz "zledane" jako hasło, żeby zobaczyć błąd)
-        if (password === 'zledane') {
-          setAuthError('Nieprawidłowy adres e-mail lub hasło.');
-        } else {
-          // Sukces:
-          onClose();
-          navigate('/dashboard');
-        }
       } else {
-        // TODO (Karol - Backend): POST /api/auth/register
+        if (initialMode === 'login') await login(email.trim(), password);
+        else await register(email.trim(), password, displayName);
         onClose();
-        navigate('/dashboard');
+        navigate(redirectTo);
       }
-    }, 1500);
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Coś poszło nie tak. Spróbuj ponownie.');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -193,15 +195,18 @@ export function AuthModal({ isOpen, onClose, initialMode, onSwitchMode }: AuthMo
 
                   <form className="space-y-4" onSubmit={handleSubmit}>
                     {initialMode === 'register' && (
-                      <Input type="text" placeholder="Imię" icon={<UserIcon />} />
+                      <Input type="text" placeholder="Imię" aria-label="Imię" autoComplete="given-name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} icon={<UserIcon />} />
                     )}
 
-                    <Input type="email" placeholder="Adres e-mail" icon={<Mail />} required />
+                    <Input type="email" placeholder="Adres e-mail" aria-label="Adres e-mail" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} icon={<Mail />} required />
 
                     {initialMode !== 'reset' && (
                       <Input
                         type={showPassword ? "text" : "password"}
                         placeholder="Hasło"
+                        aria-label="Hasło"
+                        autoComplete={initialMode === 'login' ? 'current-password' : 'new-password'}
+                        required
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         icon={<Lock />}

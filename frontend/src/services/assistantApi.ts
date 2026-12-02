@@ -11,6 +11,7 @@ import { countTripDays, generateTripDays } from '../lib/dates';
 import { centroid, distanceKm, routeLengthKm, sortByNearestNeighbor, type LatLng } from '../lib/geo';
 import { geocodeAddress } from '../lib/geocoding';
 import {
+  CURATED_CITIES,
   INTEREST_IDS,
   INTEREST_LABELS,
   findCuratedCity,
@@ -22,8 +23,23 @@ import { isApiEnabled, postJson, setAiMode } from './apiClient';
 
 export type TripPace = 'relaxed' | 'balanced' | 'intensive';
 
+/** Środek transportu z kreatora (pole `transportMode` w TripRequestDto). */
+export type TransportMode = 'plane' | 'train' | 'car' | 'bus' | 'any';
+
+export const TRANSPORT_OPTIONS: { id: TransportMode; label: string }[] = [
+  { id: 'plane', label: 'Samolot' },
+  { id: 'train', label: 'Pociąg' },
+  { id: 'car', label: 'Samochód' },
+  { id: 'bus', label: 'Autobus' },
+  { id: 'any', label: 'Bez preferencji' },
+];
+
 export interface GenerateTripPlanParams {
-  destination: string;
+  /** Cel podróży; pusty/brak – AI dobiera optymalny kierunek (budżet, preferencje, transport). */
+  destination?: string;
+  /** Wskazówka dla wyboru kierunku, np. „ciepło, nad morzem” (tylko gdy brak `destination`). */
+  destinationHint?: string;
+  transportMode: TransportMode;
   /** Data w formacie 'YYYY-MM-DD'. */
   startDate: string;
   /** Data w formacie 'YYYY-MM-DD'. */
@@ -42,6 +58,17 @@ export interface GenerateTripPlanParams {
   /** Współrzędne celu – gdy brak, mock geokoduje `destination`. */
   lat?: number;
   lng?: number;
+}
+
+/** Wynik generowania planu: harmonogram + cel (podany albo dobrany przez AI) + lista rzeczy. */
+export interface GeneratedTripPlan {
+  days: TripDay[];
+  /** Nazwa celu, np. „Barcelona, Hiszpania”. */
+  destination: string;
+  lat: number;
+  lng: number;
+  /** Propozycja AI (pole `packingList` z odpowiedzi backendu); w trybie demo pusta. */
+  packingList: string[];
 }
 
 export interface AskTripAssistantParams {
@@ -160,15 +187,64 @@ const shortCityName = (destination: string) => destination.split(',')[0].trim() 
 // --- generateTripPlan ---
 
 /** Mock: generuje harmonogram dni z atrakcjami i współrzędnymi dla podanego celu. */
-async function generateTripPlanMock(params: GenerateTripPlanParams): Promise<TripDay[]> {
+/** Profile miast z ręczną listą atrakcji – do wyboru kierunku przez mock („AI wybierze kierunek”). */
+const DESTINATION_PROFILES: {
+  city: string;
+  name: string;
+  interests: InterestId[];
+  /** Orientacyjny minimalny budżet na dzień na miejscu (PLN). */
+  minDailyBudget: number;
+  transport: TransportMode[];
+  warm: boolean;
+  keywords: RegExp;
+}[] = [
+  { city: 'Barcelona', name: 'Barcelona, Hiszpania', interests: ['food', 'nightlife', 'nature', 'monuments'], minDailyBudget: 350, transport: ['plane', 'bus', 'car'], warm: true, keywords: /hiszpani|katalon|barcelon/i },
+  { city: 'Palermo (Sycylia)', name: 'Palermo, Sycylia, Włochy', interests: ['food', 'nature', 'monuments'], minDailyBudget: 300, transport: ['plane'], warm: true, keywords: /włoch|wloch|sycyli|wysp/i },
+  { city: 'Rzym', name: 'Rzym, Włochy', interests: ['monuments', 'food', 'museums'], minDailyBudget: 400, transport: ['plane', 'bus', 'car', 'train'], warm: true, keywords: /włoch|wloch|rzym|antyk/i },
+  { city: 'Paryż', name: 'Paryż, Francja', interests: ['museums', 'monuments', 'food'], minDailyBudget: 500, transport: ['plane', 'train', 'bus', 'car'], warm: false, keywords: /franc|paryż|paryz/i },
+  { city: 'Londyn', name: 'Londyn, Wielka Brytania', interests: ['museums', 'monuments', 'nightlife'], minDailyBudget: 550, transport: ['plane', 'bus'], warm: false, keywords: /angli|bryt|londyn|uk\b/i },
+  { city: 'Kraków', name: 'Kraków, Polska', interests: ['monuments', 'food', 'nightlife'], minDailyBudget: 200, transport: ['train', 'car', 'bus', 'plane'], warm: false, keywords: /polsk|kraj|blisko|kraków|krakow/i },
+  { city: 'Warszawa', name: 'Warszawa, Polska', interests: ['museums', 'monuments', 'nightlife'], minDailyBudget: 220, transport: ['train', 'car', 'bus', 'plane'], warm: false, keywords: /polsk|kraj|blisko|stolic|warszaw/i },
+];
+
+/** Mock wyboru kierunku: punkty za zainteresowania, budżet, transport i wskazówkę użytkownika. */
+const suggestDestination = (params: GenerateTripPlanParams): { name: string; center: LatLng } => {
+  const days = countTripDays(params.startDate, params.endDate);
+  const dailyBudget = (params.budget && params.budget > 0 ? params.budget : DEFAULT_TOTAL_BUDGET) / Math.max(1, days);
+  const hint = `${params.destinationHint ?? ''} ${params.notes ?? ''}`;
+  const wantsWarm = /ciepł|ciepl|słońc|slonc|morz|plaż|plaz|upał|upal/i.test(hint);
+  const interests = toInterestIds(params.interests);
+
+  const scored = DESTINATION_PROFILES.map((p, order) => {
+    let score = interests.filter((i) => p.interests.includes(i)).length * 2;
+    if (params.transportMode !== 'any' && !p.transport.includes(params.transportMode)) score -= 5;
+    if (dailyBudget < p.minDailyBudget) score -= 3;
+    if (wantsWarm && p.warm) score += 3;
+    if (p.keywords.test(hint)) score += 6;
+    return { p, score, order };
+  }).sort((a, b) => b.score - a.score || a.order - b.order);
+
+  const best = scored[0].p;
+  const city = CURATED_CITIES.find((c) => c.name === best.city);
+  return { name: best.name, center: city ? { lat: city.lat, lng: city.lng } : { lat: 52.2297, lng: 21.0122 } };
+};
+
+async function generateTripPlanMock(params: GenerateTripPlanParams): Promise<GeneratedTripPlan> {
   const latencyPromise = simulateLatency();
 
+  let destination = params.destination?.trim() ?? '';
   let center: LatLng | null =
     params.lat != null && params.lng != null && Number.isFinite(params.lat) && Number.isFinite(params.lng)
       ? { lat: params.lat, lng: params.lng }
       : null;
+  if (!destination) {
+    // „Zaproponuj kierunek” – w demo wybieramy jedno z miast z gotową listą atrakcji
+    const suggestion = suggestDestination(params);
+    destination = suggestion.name;
+    center = suggestion.center;
+  }
   if (!center) {
-    const place = await geocodeAddress(params.destination).catch(() => null);
+    const place = await geocodeAddress(destination).catch(() => null);
     if (place) center = { lat: place.lat, lng: place.lng };
   }
   if (!center) throw new Error('Nie udało się ustalić lokalizacji celu podróży.');
@@ -192,7 +268,7 @@ async function generateTripPlanMock(params: GenerateTripPlanParams): Promise<Tri
 
   const allowedCategories = INTEREST_IDS.filter((c) => !(avoidNightlife && c === 'nightlife'));
   const interests = toInterestIds(params.interests).filter((c) => allowedCategories.includes(c));
-  const cityName = shortCityName(params.destination);
+  const cityName = shortCityName(destination);
   const needed = days.length * itemsPerDay;
 
   const curated = findCuratedCity(center);
@@ -241,7 +317,7 @@ async function generateTripPlanMock(params: GenerateTripPlanParams): Promise<Tri
 
   await latencyPromise;
 
-  return days.map((day, i) => {
+  const plannedDays = days.map((day, i) => {
     const spots = planned[i];
     const labels = [...new Set(spots.map((s) => INTEREST_LABELS[s.category]))].slice(0, 2);
     return {
@@ -255,6 +331,7 @@ async function generateTripPlanMock(params: GenerateTripPlanParams): Promise<Tri
       }),
     };
   });
+  return { days: plannedDays, destination, lat: center.lat, lng: center.lng, packingList: [] };
 }
 
 // --- askTripAssistant ---
@@ -398,7 +475,10 @@ interface BackendDay {
 }
 
 interface BackendPlan {
+  /** Cel podany przez użytkownika albo dobrany przez AI. */
+  destination?: string;
   days?: BackendDay[];
+  packingList?: string[];
 }
 
 const normalizeTime = (raw: string | undefined): string =>
@@ -431,28 +511,51 @@ const mapBackendPlan = (plan: BackendPlan, params: GenerateTripPlanParams): Trip
 };
 
 /** Generuje plan podróży: z backendu (`POST /api/trips/generate`), a przy błędzie – z mocka. */
-export async function generateTripPlan(params: GenerateTripPlanParams): Promise<TripDay[]> {
+/** Środek ciężkości punktów planu – współrzędne celu dobranego przez AI. */
+const planCenter = (days: TripDay[]): LatLng | null => {
+  const items = days.flatMap((d) => d.items);
+  return items.length > 0 ? centroid(items) : null;
+};
+
+export async function generateTripPlan(params: GenerateTripPlanParams): Promise<GeneratedTripPlan> {
   if (!isApiEnabled) {
     setAiMode('demo');
     return generateTripPlanMock(params);
   }
   try {
     const budget = params.budget != null && params.budget > 0 ? params.budget : DEFAULT_TOTAL_BUDGET;
+    const destination = params.destination?.trim() || undefined;
     const plan = await postJson<BackendPlan>(
       '/api/trips/generate',
       {
         ...params,
+        destination,
         budget,
-        // Pola wymagane przez starszą wersję DTO backendu – nieszkodliwe dla nowszej.
         durationDays: countTripDays(params.startDate, params.endDate),
-        transportMode: 'dowolny',
-        preferences: [...params.interests, params.companion, params.notes].filter(Boolean),
+        transportMode: params.transportMode,
+        preferences: [
+          ...params.interests,
+          params.companion,
+          params.notes,
+          !destination && params.destinationHint ? `kierunek: ${params.destinationHint}` : undefined,
+        ].filter(Boolean),
       },
       60_000,
     );
     const days = mapBackendPlan(plan, params);
+    const name = destination ?? (plan.destination?.trim() || 'Proponowany kierunek');
+    // Cel dobrany przez AI nie ma współrzędnych w odpowiedzi – liczymy je z punktów planu
+    const known = params.lat != null && params.lng != null ? { lat: params.lat, lng: params.lng } : null;
+    const center = known ?? planCenter(days) ?? (await geocodeAddress(name).catch(() => null));
+    if (!center) throw new Error('Nie udało się ustalić lokalizacji celu podróży.');
     setAiMode('backend');
-    return days;
+    return {
+      days,
+      destination: name,
+      lat: center.lat,
+      lng: center.lng,
+      packingList: Array.isArray(plan.packingList) ? plan.packingList.filter((t): t is string => typeof t === 'string' && t.trim() !== '') : [],
+    };
   } catch (err) {
     console.warn('[assistantApi] Backend generate nie powiódł się – używam mocka:', err);
     setAiMode('fallback');

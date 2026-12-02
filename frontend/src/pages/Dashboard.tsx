@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Plus, Trophy, Search, X, Map as MapIcon, MapPin } from 'lucide-react';
+import { Plus, Trophy, Search, X, Map as MapIcon, MapPin, Loader2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { AppHeader } from '../components/AppHeader';
 import { Footer } from '../components/Footer';
@@ -8,22 +8,43 @@ import { TripCard } from '../components/dashboard/TripCard';
 import { PlanTripModal } from '../components/dashboard/PlanTripModal';
 import { Button, Card, EmptyState, Input } from '../components/ui';
 import { LAYER } from '../lib/layers';
-import { MOCK_TRIPS, VISITED_PLACES } from '../mocks/trips';
 import { searchCities } from '../lib/geocoding';
+import { addVisitedPlace, deleteTrip, deleteVisitedPlace, getTrips, getVisitedPlaces } from '../services/tripsApi';
 import type { GeocodedPlace, Place } from '../types/place';
 import type { TripSummary } from '../types/trip';
 
 export function Dashboard() {
   const navigate = useNavigate();
-  
-  const [trips, setTrips] = useState<TripSummary[]>(MOCK_TRIPS);
+
+  // null = jeszcze wczytujemy (GET /api/trips, GET /api/visited-places)
+  const [trips, setTrips] = useState<TripSummary[] | null>(null);
+  const [loadError, setLoadError] = useState('');
+  const [actionError, setActionError] = useState('');
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
-  
-  const [visitedPlaces, setVisitedPlaces] = useState<Place[]>(VISITED_PLACES);
-  
+
+  const [visitedPlaces, setVisitedPlaces] = useState<Place[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([getTrips(), getVisitedPlaces()])
+      .then(([loadedTrips, places]) => {
+        if (cancelled) return;
+        setTrips(loadedTrips);
+        setVisitedPlaces(places);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setTrips([]);
+        setLoadError(err instanceof Error ? err.message : 'Nie udało się wczytać podróży.');
+      });
+    return () => { cancelled = true; };
+  }, []);
+
+  const tripList = trips ?? [];
+
   const citiesCount = visitedPlaces.length;
   const uniqueCountriesCount = new Set(
     visitedPlaces.map(p => {
@@ -56,35 +77,58 @@ export function Dashboard() {
 
   const handleDeleteTrip = (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
-    setTrips(trips.filter(t => t.id !== id));
     setActiveMenuId(null);
+    const trip = tripList.find(t => t.id === id);
+    // Usunięcie jest trwałe (DELETE /api/trips/{id}) – pytamy o potwierdzenie
+    if (!window.confirm(`Usunąć podróż „${trip?.title ?? ''}” razem z planem, budżetem i listą rzeczy? Tej operacji nie można cofnąć.`)) return;
+    setActionError('');
+    // Optymistycznie usuwamy z listy; przy błędzie przywracamy poprzedni stan
+    const previous = tripList;
+    setTrips(previous.filter(t => t.id !== id));
+    deleteTrip(id).catch(() => {
+      setTrips(previous);
+      setActionError('Nie udało się usunąć podróży. Spróbuj ponownie.');
+    });
   };
 
   const handleTripClick = (tripId: string) => {
     navigate(`/planer/${tripId}`);
   };
 
+  const isSamePlace = (a: Place, b: Place) => a.id === b.id || (Math.abs(a.lat - b.lat) < 1e-4 && Math.abs(a.lng - b.lng) < 1e-4);
+
+  const markVisited = (place: Place) => {
+    if (visitedPlaces.some(p => isSamePlace(p, place))) return;
+    setActionError('');
+    // Tymczasowo z id z wyszukiwarki; po odpowiedzi API podmieniamy na id nadane przez serwer
+    setVisitedPlaces(prev => [...prev, place]);
+    addVisitedPlace(place)
+      .then(saved => setVisitedPlaces(prev => prev.map(p => (p.id === place.id ? saved : p))))
+      .catch(() => {
+        setVisitedPlaces(prev => prev.filter(p => p.id !== place.id));
+        setActionError('Nie udało się zapisać odwiedzonego miejsca.');
+      });
+  };
+
+  const unmarkVisited = (place: Place) => {
+    const stored = visitedPlaces.find(p => isSamePlace(p, place));
+    if (!stored) return;
+    setActionError('');
+    setVisitedPlaces(prev => prev.filter(p => p.id !== stored.id));
+    deleteVisitedPlace(stored.id).catch(() => {
+      setVisitedPlaces(prev => [...prev, stored]);
+      setActionError('Nie udało się usunąć odwiedzonego miejsca.');
+    });
+  };
+
   const handleAddPlaceFromSearch = (place: GeocodedPlace) => {
-    const newPlace: Place = {
-      id: place.id,
-      name: place.name,
-      displayName: place.displayName,
-      lat: place.lat,
-      lng: place.lng
-    };
-    if (!visitedPlaces.find(p => p.id === newPlace.id)) {
-      setVisitedPlaces([...visitedPlaces, newPlace]);
-    }
+    markVisited({ id: place.id, name: place.name, displayName: place.displayName, lat: place.lat, lng: place.lng });
     setSearchQuery('');
   };
 
   const handleTogglePlaceStatus = (city: Place) => {
-    const isVisited = visitedPlaces.some(p => p.id === city.id);
-    if (isVisited) {
-      setVisitedPlaces(visitedPlaces.filter(p => p.id !== city.id));
-    } else {
-      setVisitedPlaces([...visitedPlaces, city]);
-    }
+    if (visitedPlaces.some(p => isSamePlace(p, city))) unmarkVisited(city);
+    else markVisited(city);
   };
 
   // Wyszukiwarka dla mapy odkrywcy (teraz na Open-Meteo)
@@ -124,7 +168,7 @@ export function Dashboard() {
 
             <div className="grid grid-cols-3 gap-3">
               {[
-                { label: 'Wyjazdy', value: trips.length },
+                { label: 'Wyjazdy', value: tripList.length },
                 { label: 'Kraje', value: uniqueCountriesCount },
                 { label: 'Miasta', value: citiesCount },
               ].map((s) => (
@@ -138,9 +182,19 @@ export function Dashboard() {
             <section>
               <p className="text-xs font-semibold uppercase tracking-wider text-stone-500 mb-3">Wyjazdy</p>
 
-              {trips.length > 0 ? (
+              {(loadError || actionError) && (
+                <div role="alert" className="mb-3 p-3 text-sm text-red-600 bg-red-50 border border-red-100 rounded-lg">
+                  {loadError || actionError}
+                </div>
+              )}
+
+              {trips === null ? (
+                <div className="flex items-center gap-2 text-sm text-stone-500 py-6 justify-center" role="status">
+                  <Loader2 className="w-4 h-4 animate-spin" /> Wczytuję podróże…
+                </div>
+              ) : tripList.length > 0 ? (
                 <div className="space-y-3">
-                  {trips.map((trip, index) => (
+                  {tripList.map((trip, index) => (
                     <TripCard
                       key={trip.id}
                       trip={trip}

@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Globe2, LogOut } from 'lucide-react';
 import { Button, cx } from './ui';
 import { LAYER } from '../lib/layers';
+import { logout } from '../services/authApi';
+import { displayNameOf, useSession } from '../services/session';
 
 interface AppHeaderProps {
   /** Gdy podane – pokazuje strzałkę powrotu i tytuł zamiast logo. */
@@ -11,15 +13,21 @@ interface AppHeaderProps {
   subtitle?: ReactNode;
   /** 'page' – sticky, wyśrodkowany kontener (Dashboard); 'workspace' – pełna szerokość (Planer). */
   layout?: 'page' | 'workspace';
-  userName?: string;
   /** Dodatkowe akcje wyświetlane po lewej od profilu użytkownika. */
   actions?: ReactNode;
 }
 
 /** Wspólny górny pasek zalogowanego użytkownika. */
-export function AppHeader({ backTo, title, subtitle, layout = 'page', userName = 'Emil', actions }: AppHeaderProps) {
+export function AppHeader({ backTo, title, subtitle, layout = 'page', actions }: AppHeaderProps) {
   const navigate = useNavigate();
+  const session = useSession();
   const isPage = layout === 'page';
+  const userName = session ? displayNameOf(session.user) : 'Gość';
+
+  const handleLogout = () => {
+    logout();
+    navigate('/');
+  };
 
   return (
     <header
@@ -57,9 +65,12 @@ export function AppHeader({ backTo, title, subtitle, layout = 'page', userName =
           {actions}
           <div className="hidden sm:flex items-center gap-2.5 mr-1 border-r border-stone-200 pr-4">
             <div className="w-8 h-8 bg-stone-100 border border-stone-200 rounded-full flex items-center justify-center text-zinc-700 text-sm font-semibold">{userName.charAt(0)}</div>
-            <span className="text-sm text-stone-600">Cześć, {userName}</span>
+            <span className="text-sm text-stone-600" title={session?.user.email}>
+              Cześć, {userName}
+              {session?.demo && <span className="ml-1.5 text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-1.5 py-0.5" title="Logowanie demo – backend logowania nie jest podłączony">demo</span>}
+            </span>
           </div>
-          <Button variant="ghost" size="sm" onClick={() => navigate('/')} className="hover:text-red-600 hover:bg-red-50">
+          <Button variant="ghost" size="sm" onClick={handleLogout} className="hover:text-red-600 hover:bg-red-50">
             <LogOut className="w-4 h-4" />
             <span className="hidden sm:block">Wyloguj</span>
           </Button>
