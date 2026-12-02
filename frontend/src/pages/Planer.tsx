@@ -18,7 +18,11 @@ import { LAYER } from '../lib/layers';
 import { OverviewView } from './OverviewView';
 import { BudgetView } from './BudgetView';
 import { FlightsAndHotelView } from './FlightsAndHotelView';
-import { DEFAULT_BUDGET_ITEMS, DEFAULT_PACKING_ITEMS, getTripById } from '../mocks/trips';
+import { LocalInfoView } from './LocalInfoView';
+import { useTripWeather } from '../hooks/useTripWeather';
+import { useCountryCode } from '../hooks/useCountryCode';
+import { suggestPackingItems } from '../services/tripInfoApi';
+import { getTripBudgetItems, getTripById, getTripPackingItems } from '../mocks/trips';
 import { DEFAULT_CENTER, DEFAULT_CURRENCY, DEFAULT_PIN_COLOR, DEFAULT_TOTAL_BUDGET } from '../lib/constants';
 import { generateTripDays } from '../lib/dates';
 import { newId } from '../lib/ids';
@@ -70,6 +74,13 @@ export function Planer() {
   const [activeSection, setActiveSection] = useState<string>('d1');
   const [mapCenter, setMapCenter] = useState<[number, number]>(hasDestCoords ? [destLat, destLng] : DEFAULT_CENTER);
   const [mapZoom, setMapZoom] = useState(4);
+
+  // Współrzędne celu z geokodowania (gdy nie przyszły w URL/mocku) – punkt odniesienia dla pogody.
+  const [geocodedDest, setGeocodedDest] = useState<{ lat: number; lng: number } | null>(null);
+  const weatherPoint = hasDestCoords ? { lat: destLat, lng: destLng } : geocodedDest;
+  const { weather, isLoading: isWeatherLoading } = useTripWeather(weatherPoint?.lat ?? null, weatherPoint?.lng ?? null, startDate, endDate);
+  // Kraj celu ze współrzędnych – działa dla dowolnego miejsca, niezależnie od wpisanej nazwy.
+  const countryCode = useCountryCode(weatherPoint?.lat ?? null, weatherPoint?.lng ?? null);
 
   useEffect(() => {
     if (!aiKey || !startDate || !endDate) return;
@@ -124,9 +135,9 @@ export function Planer() {
   const [clickedMapPoint, setClickedMapPoint] = useState<ClickedPoint | null>(null);
 
   const [totalBudget, setTotalBudget] = useState<number>(initialBudget);
-  const [customBudgetItems, setCustomBudgetItems] = useState<BudgetItem[]>(DEFAULT_BUDGET_ITEMS);
+  const [customBudgetItems, setCustomBudgetItems] = useState<BudgetItem[]>(() => getTripBudgetItems(trip?.id));
 
-  const [packingItems, setPackingItems] = useState<PackingItem[]>(DEFAULT_PACKING_ITEMS);
+  const [packingItems, setPackingItems] = useState<PackingItem[]>(() => getTripPackingItems(trip?.id));
 
   const isScheduleMode = activeSection.startsWith('d');
 
@@ -197,7 +208,10 @@ export function Planer() {
         setTripDays((items) => {
           const oldIndex = items.findIndex(d => d.id === activeId);
           const newIndex = items.findIndex(d => d.id === overId);
-          return arrayMove(items, oldIndex, newIndex);
+          // Daty i numery są przypisane do pozycji w kalendarzu – po zmianie kolejności
+          // dzień przejmuje datę i numer miejsca, na które trafił (treść planu jedzie razem z nim).
+          const slots = [...items].map(d => d.date).sort();
+          return arrayMove(items, oldIndex, newIndex).map((day, i) => ({ ...day, date: slots[i] ?? day.date, dayNumber: i + 1 }));
         });
       }
       return;
@@ -233,6 +247,7 @@ export function Planer() {
       .then((place) => {
         if (cancelled || !place) return;
         const zoom = place.kind === 'country' ? 5 : 11;
+        setGeocodedDest({ lat: place.lat, lng: place.lng });
         setMapCenter([place.lat, place.lng]);
         setMapZoom(zoom);
         searchBias.current = { lat: place.lat, lng: place.lng, delta: biasDeltaForZoom(zoom) };
@@ -367,6 +382,14 @@ export function Planer() {
   const togglePackingItem = (id: string) => setPackingItems(items => items.map(item => item.id === id ? { ...item, packed: !item.packed } : item));
   const deletePackingItem = (id: string) => setPackingItems(items => items.filter(item => item.id !== id));
   const addPackingItem = (text: string) => setPackingItems(items => [...items, { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, text, packed: false }]);
+  const loadPackingSuggestions = () => suggestPackingItems({
+    destination: tripDestination,
+    countryCode: countryCode ?? null,
+    daysCount: tripDays.length,
+    weather,
+    interests: aiInterests,
+    companion: aiCompanion,
+  });
 
   // ZBIERAMY WSZYSTKIE PINEZKI ZE WSZYSTKICH DNI DO WYŚWIETLENIA NA MAPIE
   const allMapPlaces: Place[] = tripDays.flatMap(day =>
@@ -446,7 +469,8 @@ export function Planer() {
             </div>
           )}
         </DragOverlay>
-        <div className="flex-1 flex overflow-clip relative">
+        {/* min-h-0: bez tego wiersz rośnie do wysokości treści i kolumny (panel dni, treść) nie przewijają się */}
+        <div className="flex-1 min-h-0 flex overflow-clip relative">
 
           {isGenerating && canGenerate && (
             <div
@@ -546,13 +570,17 @@ export function Planer() {
                         packedItemsCount={packingItems.filter(i => i.packed).length}
                         days={tripDays}
                         onSelectDay={setActiveSection}
+                        weather={weather}
+                        isWeatherLoading={isWeatherLoading}
                       />
+                    ) : activeSection === 'local-info' ? (
+                      <LocalInfoView destination={tripDestination} countryCode={countryCode} timeZone={weather?.timezone} travelDate={startDate} />
                     ) : activeSection === 'flights-hotel' ? (
                       <FlightsAndHotelView customItems={customBudgetItems} setCustomItems={setCustomBudgetItems} currency={currency} />
                     ) : activeSection === 'budget' ? (
                       <BudgetView tripId={trip?.id} currency={currency} budget={totalBudget} setBudget={setTotalBudget} customItems={customBudgetItems} setCustomItems={setCustomBudgetItems} scheduleItems={tripDays.flatMap(day => day.items)} />
                     ) : activeSection === 'packing' ? (
-                      <PackingView items={packingItems} onToggle={togglePackingItem} onDelete={deletePackingItem} onAdd={addPackingItem} />
+                      <PackingView items={packingItems} onToggle={togglePackingItem} onDelete={deletePackingItem} onAdd={addPackingItem} loadSuggestions={loadPackingSuggestions} />
                     ) : activeSection.startsWith('d') && currentDay ? (
                       <DayScheduleView
                         key={currentDay.id}
@@ -565,6 +593,8 @@ export function Planer() {
                         onDeleteItem={deleteScheduleItem}
                         onRenameDay={renameDay}
                         onChangeColor={changeDayColor}
+                        weather={weather?.byDate[currentDay.date]}
+                        weatherSource={weather?.source}
                       />
                     ) : null}
                   </motion.div>

@@ -99,7 +99,7 @@ interface NominatimSearchResult {
 interface NominatimReverseResult {
   name?: string;
   display_name?: string;
-  address?: { road?: string };
+  address?: { road?: string; country_code?: string };
 }
 
 const NOMINATIM = 'https://nominatim.openstreetmap.org';
@@ -169,6 +169,24 @@ export async function searchAirports(query: string, limit = 5, signal?: AbortSig
 export async function geocodeAddress(query: string): Promise<GeocodedPlace | null> {
   const results = await searchPlaces(query, { limit: 1 });
   return results[0] ?? null;
+}
+
+const countryCodeCache = new Map<string, Promise<string | null>>();
+
+/**
+ * Kod kraju (ISO 3166-1 alfa-2, np. 'JP') dla współrzędnych – działa dla dowolnego miejsca na świecie,
+ * niezależnie od tego, jak użytkownik wpisał cel podróży. Null na morzu / przy braku danych.
+ */
+export function reverseCountryCode(lat: number, lng: number): Promise<string | null> {
+  const key = `${lat.toFixed(2)},${lng.toFixed(2)}`;
+  const cached = countryCodeCache.get(key);
+  if (cached) return cached;
+  const promise = fetchJson<NominatimReverseResult | null>(
+    `${NOMINATIM}/reverse?format=json&lat=${lat}&lon=${lng}&zoom=3&addressdetails=1&accept-language=pl`,
+  ).then((data) => data?.address?.country_code?.toUpperCase() ?? null);
+  promise.catch(() => countryCodeCache.delete(key));
+  countryCodeCache.set(key, promise);
+  return promise;
 }
 
 /** Reverse geocoding: współrzędne → czytelna nazwa miejsca. */
