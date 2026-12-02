@@ -29,7 +29,7 @@ import { DEFAULT_CENTER, DEFAULT_CURRENCY, DEFAULT_PIN_COLOR, DEFAULT_TOTAL_BUDG
 import { generateTripDays } from '../lib/dates';
 import { newId } from '../lib/ids';
 import { biasDeltaForZoom, geocodeAddress, reverseGeocode, searchPlaces, zoomForKind } from '../lib/geocoding';
-import { generateTripPlan } from '../services/assistantApi';
+import { TRANSPORT_OPTIONS, generateTripPlan } from '../services/assistantApi';
 import type { BudgetItem, TripBudget } from '../types/budget';
 import type { ClickedPoint, GeocodedPlace, Place } from '../types/place';
 import type { PackingItem, ScheduleItem, Trip, TripDay } from '../types/trip';
@@ -127,7 +127,9 @@ const creations = new Map<string, Promise<CreationResult>>();
 /** Tworzy podróż z parametrów kreatora (POST /api/trips), opcjonalnie z planem wygenerowanym przez AI. */
 async function createTripFromSearch(search: string): Promise<CreationResult> {
   const params = new URLSearchParams(search);
-  const destination = params.get('dest') || 'Kraków, Polska';
+  // suggest=1 – użytkownik nie podał celu, kierunek dobiera Asystent AI
+  const suggestDestination = params.get('ai') === '1' && params.get('suggest') === '1';
+  let destination = suggestDestination ? '' : params.get('dest') || 'Kraków, Polska';
   const today = new Date().toISOString().split('T')[0];
   const startDate = params.get('start') || today;
   const endDate = params.get('end') || startDate;
@@ -140,17 +142,20 @@ async function createTripFromSearch(search: string): Promise<CreationResult> {
 
   let lat = parseFloat(params.get('lat') ?? '');
   let lng = parseFloat(params.get('lng') ?? '');
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+  if (!suggestDestination && (!Number.isFinite(lat) || !Number.isFinite(lng))) {
     const place = await geocodeAddress(destination).catch(() => null);
     [lat, lng] = place ? [place.lat, place.lng] : DEFAULT_CENTER;
   }
 
   let days = generateTripDays(startDate, endDate);
   let generationError = '';
+  let packingList: string[] = [];
   if (params.get('ai') === '1') {
     try {
-      days = await generateTripPlan({
-        destination,
+      const plan = await generateTripPlan({
+        destination: destination || undefined,
+        destinationHint: params.get('hint') ?? undefined,
+        transportMode: TRANSPORT_OPTIONS.find(t => t.id === params.get('transport'))?.id ?? 'any',
         startDate,
         endDate,
         budget,
@@ -159,12 +164,21 @@ async function createTripFromSearch(search: string): Promise<CreationResult> {
         interests: preferences.interests,
         companion: preferences.companion,
         notes: params.get('notes') ?? undefined,
-        lat,
-        lng,
+        lat: suggestDestination ? undefined : lat,
+        lng: suggestDestination ? undefined : lng,
       });
+      days = plan.days;
+      destination = plan.destination;
+      [lat, lng] = [plan.lat, plan.lng];
+      packingList = plan.packingList;
     } catch (err) {
       generationError = err instanceof Error ? err.message : 'Nie udało się wygenerować planu.';
     }
+  }
+  if (!destination) {
+    // Generowanie z propozycją kierunku nie powiodło się – zaczynamy od pustego planu w domyślnym miejscu
+    destination = 'Kraków, Polska';
+    [lat, lng] = DEFAULT_CENTER;
   }
 
   const trip = await createTrip({
@@ -180,6 +194,10 @@ async function createTripFromSearch(search: string): Promise<CreationResult> {
     currency: DEFAULT_CURRENCY,
     days,
   });
+  // Lista rzeczy zaproponowana przez AI (packingList z odpowiedzi /api/trips/generate)
+  if (packingList.length > 0) {
+    await savePackingItems(trip.id, packingList.map(text => ({ id: newId('p'), text, packed: false }))).catch(() => undefined);
+  }
   return { trip, generationError, preferences };
 }
 
@@ -187,6 +205,7 @@ function NewTripCreator({ search }: { search: string }) {
   const navigate = useNavigate();
   const [error, setError] = useState('');
   const wantsAi = new URLSearchParams(search).get('ai') === '1';
+  const suggests = wantsAi && new URLSearchParams(search).get('suggest') === '1';
   const destination = (new URLSearchParams(search).get('dest') || '').split(',')[0];
 
   useEffect(() => {
@@ -223,7 +242,11 @@ function NewTripCreator({ search }: { search: string }) {
           </div>
           <h2 className="text-lg font-semibold tracking-tight text-zinc-900">{wantsAi ? 'Asystent AI układa Twój plan' : 'Tworzę podróż'}</h2>
           <p className="text-sm text-stone-500 mt-1">
-            {wantsAi ? `Dobieram atrakcje w ${destination} i układam je w sensowną trasę…` : `Przygotowuję harmonogram wyjazdu do ${destination}…`}
+            {suggests
+              ? 'Wybieram kierunek pasujący do Twojego budżetu, terminu i zainteresowań, a potem układam trasę…'
+              : wantsAi
+                ? `Dobieram atrakcje w ${destination} i układam je w sensowną trasę…`
+                : `Przygotowuję harmonogram wyjazdu do ${destination}…`}
           </p>
           <Loader2 className="w-5 h-5 text-stone-500 animate-spin mx-auto mt-4" />
         </div>
