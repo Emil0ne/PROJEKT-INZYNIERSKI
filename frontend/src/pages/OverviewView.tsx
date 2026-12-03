@@ -4,6 +4,8 @@ import type { ScheduleItem, TripDay } from '../types/trip';
 import { calculateBudgetSummary } from '../lib/budget';
 import { DEFAULT_CURRENCY, DEFAULT_PIN_COLOR } from '../lib/constants';
 import { EmptyState, ProgressBar } from '../components/ui';
+import { WeatherStrip } from '../components/planer/WeatherStrip';
+import type { TripWeather } from '../lib/weather';
 
 interface OverviewViewProps {
   tripTitle: string;
@@ -21,6 +23,9 @@ interface OverviewViewProps {
   days?: TripDay[];
   /** Przejście do widoku wybranego dnia (id dnia, np. 'd1'). */
   onSelectDay?: (dayId: string) => void;
+  /** Pogoda dni podróży (Open-Meteo), gdy dostępna. */
+  weather?: TripWeather | null;
+  isWeatherLoading?: boolean;
 }
 
 const CATEGORY_ICONS: Partial<Record<BudgetCategory, React.ReactNode>> = {
@@ -61,6 +66,8 @@ export function OverviewView({
   packedItemsCount = 1,
   days = [],
   onSelectDay,
+  weather = null,
+  isWeatherLoading = false,
 }: OverviewViewProps) {
   const { totalSpent, remaining: remainingBudget, percentage } = calculateBudgetSummary(totalBudget, customItems, scheduleItems);
   const packedPercent = packingItemsCount > 0 ? Math.round((packedItemsCount / packingItemsCount) * 100) : 0;
@@ -88,10 +95,17 @@ export function OverviewView({
         <Kpi icon={<MapPin />} label="Zaplanowane punkty" footer={<span className="text-xs text-stone-500">w {days.filter(d => d.items.length > 0).length || 0} z {totalDays} dni</span>}>
           {scheduleItems.length}
         </Kpi>
-        <Kpi icon={<Luggage />} label="Spakowane rzeczy" footer={<ProgressBar value={packedPercent} />}>
+        <Kpi icon={<Luggage />} label="Spakowane rzeczy" footer={<ProgressBar value={packedPercent} variant="progress" />}>
           {packedItemsCount} / {packingItemsCount}
         </Kpi>
       </div>
+
+      {days.length > 0 && (startDate || endDate) && (
+        <section>
+          <SectionLabel>Pogoda</SectionLabel>
+          <WeatherStrip days={days} weather={weather} isLoading={isWeatherLoading} onSelectDay={onSelectDay} />
+        </section>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-x-8 gap-y-6">
         {/* Harmonogram dzień po dniu */}

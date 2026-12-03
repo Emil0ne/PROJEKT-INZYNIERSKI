@@ -1,10 +1,11 @@
-import { MapContainer, TileLayer, Marker, Polyline, Popup, ZoomControl, useMap, useMapEvents } from 'react-leaflet';
+import { MapContainer, Marker, Polyline, Popup, ZoomControl, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import { Check, Plus, Loader2, MapPin } from 'lucide-react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import 'leaflet/dist/leaflet.css';
 import { useState, useEffect } from 'react';
 import { DEFAULT_CENTER, DEFAULT_PIN_COLOR } from '../lib/constants';
+import { BaseMapLayer } from './map/BaseMapLayer';
 import { Button } from './ui';
 import type { ClickedPoint, Place } from '../types/place';
 
@@ -80,6 +81,31 @@ function MapUpdater({ center, zoom }: { center: [number, number], zoom: number }
   return null;
 }
 
+/**
+ * Leaflet mierzy kontener tylko przy starcie. Gdy mapa montuje się w trakcie animacji
+ * (np. wysuwany panel w Planerze) albo kontener zmienia rozmiar, trzeba przeliczyć wymiary –
+ * inaczej kafelki dociągają się tylko dla pierwotnego, wąskiego obszaru.
+ */
+function MapResizeWatcher() {
+  const map = useMap();
+
+  useEffect(() => {
+    const container = map.getContainer();
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => map.invalidateSize({ animate: false }));
+    });
+    observer.observe(container);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [map]);
+
+  return null;
+}
+
 function MapEventsHandler({ onMapClick }: { onMapClick?: (lat: number, lng: number) => void }) {
   useMapEvents({
     click(e) {
@@ -117,13 +143,11 @@ export function TravelMap({
   return (
     <MapContainer center={center} zoom={zoom} className={`z-0 ${className}`} zoomControl={false}>
       <MapUpdater center={center} zoom={zoom} />
+      <MapResizeWatcher />
       <MapEventsHandler onMapClick={onMapClick} />
       {zoomControl && <ZoomControl position="bottomright" />}
       
-      <TileLayer
-        url="https://mt1.google.com/vt/lyrs=m&hl=pl&x={x}&y={y}&z={z}"
-        attribution='&copy; Google Maps'
-      />
+      <BaseMapLayer />
       
       {route && route.points.length > 1 && (
         <Polyline

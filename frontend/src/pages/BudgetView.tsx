@@ -8,7 +8,6 @@ import { DEFAULT_CURRENCY } from '../lib/constants';
 import { newId } from '../lib/ids';
 
 interface BudgetViewProps {
-  tripId?: string;
   budget: number;
   setBudget: (val: number) => void;
   currency?: string;
@@ -36,7 +35,6 @@ interface ExpenseRow {
 }
 
 export function BudgetView({
-  tripId = '1',
   budget,
   setBudget,
   currency = DEFAULT_CURRENCY,
@@ -72,27 +70,11 @@ export function BudgetView({
     }
   };
 
-  const syncWithBackend = async (updatedData: { totalBudget?: number; fixedExpenses?: BudgetItem[] }) => {
-    try {
-      const payload = {
-        totalBudget: updatedData.totalBudget !== undefined ? updatedData.totalBudget : budget,
-        currency,
-        totalSpent,
-        fixedExpenses: updatedData.fixedExpenses !== undefined ? updatedData.fixedExpenses : customItems,
-        scheduleExpenses: activeScheduleItems,
-      };
-
-      console.log("✈️ [API AUTO-SAVE] Zsynchronizowano budżet z endpointem /api/trips/" + tripId + "/budget:", payload);
-    } catch (error) {
-      console.error("❌ Błąd synchronizacji budżetu:", error);
-    }
-  };
-
+  // Zapis do API (PUT /api/trips/{id}/budget) robi Planer automatycznie po każdej zmianie.
   const handleSaveBudget = () => {
     const val = Number(budgetValueInput);
     if (!isNaN(val) && val >= 0) {
       setBudget(val);
-      syncWithBackend({ totalBudget: val });
     }
     setIsEditingBudget(false);
   };
@@ -107,19 +89,13 @@ export function BudgetView({
       cost: Number(newCost),
       currency
     };
-    const updated = [...customItems, newItem];
-    setCustomItems(updated);
+    setCustomItems([...customItems, newItem]);
     setNewTitle('');
     setNewCost('');
-
-    syncWithBackend({ fixedExpenses: updated });
   };
 
   const removeCustomItem = (id: string) => {
-    const updated = customItems.filter(i => i.id !== id);
-    setCustomItems(updated);
-
-    syncWithBackend({ fixedExpenses: updated });
+    setCustomItems(customItems.filter(i => i.id !== id));
   };
 
   // Podsumowanie kategorii (koszty stałe + atrakcje z planu jako „Atrakcje”)

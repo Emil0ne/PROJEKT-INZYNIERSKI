@@ -1,4 +1,4 @@
-import type { TripDay } from '../types/trip';
+import type { TripDay, TripStatus } from '../types/trip';
 import { DAY_COLORS } from './constants';
 
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
@@ -25,6 +25,15 @@ export const generateTripDays = (startDate: string | null, endDate: string | nul
       items: [],
     };
   });
+};
+
+/** Status podróży liczony z dat (nie jest zapisywany w bazie). */
+export const getTripStatus = (startDate: string, endDate: string): TripStatus => {
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  if (today < startDate) return 'upcoming';
+  if (today > endDate) return 'past';
+  return 'ongoing';
 };
 
 /** Etykieta „za ile dni” dla listy podróży w Dashboardzie. */

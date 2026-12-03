@@ -5,6 +5,8 @@ import { SortableContext, verticalListSortingStrategy, useSortable } from '@dnd-
 import { CSS } from '@dnd-kit/utilities';
 import { Button, EmptyState, IconButton } from '../ui';
 import { DEFAULT_DAY_CLASS } from '../../lib/constants';
+import type { DayWeather, WeatherSource } from '../../lib/weather';
+import { WeatherBadge } from './WeatherBadge';
 import type { ScheduleItem, TripDay } from '../../types/trip';
 
 interface SortableScheduleItemProps {
@@ -12,6 +14,8 @@ interface SortableScheduleItemProps {
   index: number;
   color?: string;
   isLast: boolean;
+  /** Godzina kolejnego punktu – do wyliczenia czasu na ten punkt. */
+  nextTime?: string;
   editingItemId: string | null;
   editTitle: string;
   editTime: string;
@@ -30,13 +34,28 @@ interface SortableScheduleItemProps {
   onMoveItem: (fromDayId: string, itemId: string, toDayId: string) => void;
 }
 
+/** Czas od godziny punktu do godziny kolejnego, np. „1 h 30 min” (null, gdy nie da się policzyć). */
+const formatSlot = (time: string, nextTime?: string): string | null => {
+  if (!nextTime) return null;
+  const toMinutes = (t: string) => {
+    const [h, m] = t.split(':').map(Number);
+    return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : NaN;
+  };
+  const diff = toMinutes(nextTime) - toMinutes(time);
+  if (!Number.isFinite(diff) || diff <= 0) return null;
+  const h = Math.floor(diff / 60);
+  const m = diff % 60;
+  if (h === 0) return `${m} min`;
+  return m > 0 ? `${h} h ${m} min` : `${h} h`;
+};
+
 export interface DayOption {
   id: string;
   label: string;
 }
 
 function SortableScheduleItem(props: SortableScheduleItemProps) {
-  const { currency, item, index, color, isLast, editingItemId, editTitle, editTime, editCost, setEditTitle, setEditTime, setEditCost, startEditingItem, saveEditingItem, deleteScheduleItem, setEditingItemId, dayId, onFocusOnMap, otherDays, onMoveItem } = props;
+  const { currency, item, index, color, isLast, nextTime, editingItemId, editTitle, editTime, editCost, setEditTitle, setEditTime, setEditCost, startEditingItem, saveEditingItem, deleteScheduleItem, setEditingItemId, dayId, onFocusOnMap, otherDays, onMoveItem } = props;
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.id, data: { type: 'item', dayId } });
   const style = { transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 50 : 1 };
@@ -45,6 +64,7 @@ function SortableScheduleItem(props: SortableScheduleItemProps) {
   const markerStyle = isHex ? { backgroundColor: color } : {};
   const markerClass = isHex ? '' : (color || DEFAULT_DAY_CLASS);
   const isEditing = editingItemId === item.id;
+  const slotLabel = formatSlot(item.time, nextTime);
 
   return (
     <div
@@ -89,7 +109,7 @@ function SortableScheduleItem(props: SortableScheduleItemProps) {
               <h3 className="font-medium text-zinc-900 text-sm leading-snug">{item.title}</h3>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-stone-500 tabular-nums">
                 <span className="font-medium text-stone-700">{item.time}</span>
-                <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> 2h</span>
+                {slotLabel && <span className="flex items-center gap-1" title="Czas do kolejnego punktu planu"><Clock className="w-3 h-3" /> {slotLabel}</span>}
                 {item.cost > 0 && <span className="flex items-center gap-1"><Wallet className="w-3 h-3" /> {item.cost} {currency}</span>}
               </div>
             </div>
@@ -142,10 +162,13 @@ interface DayScheduleViewProps {
   onDeleteItem: (dayId: string, itemId: string) => void;
   onRenameDay: (dayId: string, title: string) => void;
   onChangeColor: (dayId: string, color: string) => void;
+  /** Pogoda tego dnia (Open-Meteo), gdy dostępna. */
+  weather?: DayWeather;
+  weatherSource?: WeatherSource;
 }
 
 /** Widok wybranego dnia: nagłówek (nazwa, kolor pinezek) + oś czasu z edytowalnymi, sortowalnymi punktami. */
-export function DayScheduleView({ day, currency, otherDays, onMoveItem, onFocusOnMap, onUpdateItem, onDeleteItem, onRenameDay, onChangeColor }: DayScheduleViewProps) {
+export function DayScheduleView({ day, currency, otherDays, onMoveItem, onFocusOnMap, onUpdateItem, onDeleteItem, onRenameDay, onChangeColor, weather, weatherSource }: DayScheduleViewProps) {
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editTime, setEditTime] = useState('');
@@ -198,6 +221,7 @@ export function DayScheduleView({ day, currency, otherDays, onMoveItem, onFocusO
             )}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5">
               <p className="text-stone-500 text-sm tabular-nums">{day.date}</p>
+              {weather && weatherSource && <WeatherBadge weather={weather} source={weatherSource} />}
               {day.items.length > 1 && (
                 <span
                   title="Łączna długość trasy w linii prostej między kolejnymi punktami"
@@ -234,6 +258,7 @@ export function DayScheduleView({ day, currency, otherDays, onMoveItem, onFocusO
                 index={index}
                 color={day.color}
                 isLast={index === day.items.length - 1}
+                nextTime={day.items[index + 1]?.time}
                 editingItemId={editingItemId}
                 editTitle={editTitle}
                 editTime={editTime}

@@ -1,14 +1,18 @@
 import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Calendar, Loader2, Sparkles, FileText, ArrowLeft } from 'lucide-react';
+import { X, Calendar, Loader2, Sparkles, FileText, ArrowLeft, Compass } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Button, IconButton, cx } from '../ui';
 import { LAYER } from '../../lib/layers';
 import { DEFAULT_CURRENCY, DEFAULT_TOTAL_BUDGET } from '../../lib/constants';
+import { countTripDays } from '../../lib/dates';
 import { searchCities } from '../../lib/geocoding';
 import type { InterestId } from '../../mocks/attractions';
-import type { TripPace } from '../../services/assistantApi';
+import { TRANSPORT_OPTIONS, type TransportMode, type TripPace } from '../../services/assistantApi';
 import type { GeocodedPlace } from '../../types/place';
+
+/** Maks. długość wyjazdu dla planu AI – zgodnie z walidacją TripRequestDto (DurationDays 1–30). */
+const MAX_AI_DAYS = 30;
 
 type CreationMode = 'empty' | 'ai';
 
@@ -30,9 +34,9 @@ const WIZARD_INTERESTS: { id: InterestId; label: string }[] = [
 ];
 
 const WIZARD_QUESTIONS = [
-  'Dokąd i kiedy jedziesz? Wpisz miejsce docelowe i wybierz daty podróży.',
+  'Dokąd i kiedy jedziesz? Wpisz miejsce docelowe albo zaznacz, że chcesz, żebym zaproponował kierunek. Wybierz też daty.',
   'Z kim podróżujesz? Dzięki temu dopasuję styl planu.',
-  'Jakie tempo zwiedzania Ci odpowiada i ile orientacyjnie chcesz wydać na miejscu?',
+  'Jak chcesz podróżować, jakie tempo zwiedzania Ci odpowiada i ile orientacyjnie chcesz wydać na miejscu?',
   'Na czym zależy Ci najbardziej? Możesz też dopisać specjalne życzenia.',
 ] as const;
 
@@ -95,6 +99,11 @@ export function PlanTripModal({ isOpen, onClose }: PlanTripModalProps) {
   const [budgetInput, setBudgetInput] = useState(String(DEFAULT_TOTAL_BUDGET));
   const [interests, setInterests] = useState<InterestId[]>([]);
   const [notes, setNotes] = useState('');
+  const [transport, setTransport] = useState<TransportMode>('any');
+  // „Nie wiem dokąd” – kierunek dobiera AI (pole destination w TripRequestDto zostaje puste)
+  const [suggestDestination, setSuggestDestination] = useState(false);
+  const [destinationHint, setDestinationHint] = useState('');
+  const isSuggesting = mode === 'ai' && suggestDestination;
 
   const toggleInterest = (id: InterestId) =>
     setInterests((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -124,6 +133,9 @@ export function PlanTripModal({ isOpen, onClose }: PlanTripModalProps) {
     setBudgetInput(String(DEFAULT_TOTAL_BUDGET));
     setInterests([]);
     setNotes('');
+    setTransport('any');
+    setSuggestDestination(false);
+    setDestinationHint('');
   };
 
   // Zamyka modal nowej podróży i czyści jego formularz
@@ -236,11 +248,32 @@ export function PlanTripModal({ isOpen, onClose }: PlanTripModalProps) {
     }, 300);
   };
 
+  /** Waliduje daty (dla planu AI także limit 30 dni); ustawia komunikat błędu. */
+  const validateDates = (): boolean => {
+    if (!planStartDate || !planEndDate) {
+      setPlanError('Proszę wybrać datę rozpoczęcia i zakończenia podróży.');
+      return false;
+    }
+    if (planStartDate < todayDate) {
+      setPlanError('Data rozpoczęcia nie może być datą z przeszłości.');
+      return false;
+    }
+    if (planEndDate < planStartDate) {
+      setPlanError('Data zakończenia nie może być wcześniejsza niż data rozpoczęcia.');
+      return false;
+    }
+    if (mode === 'ai' && countTripDays(planStartDate, planEndDate) > MAX_AI_DAYS) {
+      setPlanError(`Plan AI można wygenerować dla wyjazdu trwającego maksymalnie ${MAX_AI_DAYS} dni.`);
+      return false;
+    }
+    return true;
+  };
+
   /** Waliduje cel i daty; zwraca wybrane miejsce albo null (ustawiając komunikat błędu). */
   const validateDestinationAndDates = (): GeocodedPlace | null => {
     setPlanError('');
     if (!planDestination.trim()) {
-      setPlanError('Proszę określić cel podróży.');
+      setPlanError(mode === 'ai' ? 'Wpisz cel podróży albo zaznacz „Zaproponuj kierunek”.' : 'Proszę określić cel podróży.');
       return null;
     }
 
@@ -251,33 +284,26 @@ export function PlanTripModal({ isOpen, onClose }: PlanTripModalProps) {
       setPlanError('Wybierz miejsce z listy podpowiedzi.');
       return null;
     }
-    if (!planStartDate || !planEndDate) {
-      setPlanError('Proszę wybrać datę rozpoczęcia i zakończenia podróży.');
-      return null;
-    }
-
-    if (planStartDate < todayDate) {
-      setPlanError('Data rozpoczęcia nie może być datą z przeszłości.');
-      return null;
-    }
-
-    if (planEndDate < planStartDate) {
-      setPlanError('Data zakończenia nie może być wcześniejsza niż data rozpoczęcia.');
-      return null;
-    }
-    return place;
+    return validateDates() ? place : null;
   };
 
-  const navigateToPlaner = (place: GeocodedPlace) => {
+  /** place = null → cel dobiera AI (tylko w kreatorze AI). */
+  const navigateToPlaner = (place: GeocodedPlace | null) => {
     const params = new URLSearchParams();
-    params.set('dest', place.displayName);
-    params.set('lat', String(place.lat));
-    params.set('lng', String(place.lng));
-    params.set('kind', place.kind);
+    if (place) {
+      params.set('dest', place.displayName);
+      params.set('lat', String(place.lat));
+      params.set('lng', String(place.lng));
+      params.set('kind', place.kind);
+    } else {
+      params.set('suggest', '1');
+      if (destinationHint.trim()) params.set('hint', destinationHint.trim());
+    }
     params.set('start', planStartDate || todayDate);
     params.set('end', planEndDate || todayDate);
     if (mode === 'ai') {
       params.set('ai', '1');
+      params.set('transport', transport);
       params.set('pace', pace);
       params.set('budget', String(Math.round(budgetValue)));
       if (companion) params.set('companion', companion);
@@ -297,6 +323,12 @@ export function PlanTripModal({ isOpen, onClose }: PlanTripModalProps) {
 
   const handleNext = () => {
     if (step === 1) {
+      if (isSuggesting) {
+        setPlanError('');
+        if (!validateDates()) return;
+        setStep(2);
+        return;
+      }
       const place = validateDestinationAndDates();
       if (!place) return;
       selectDestination(place);
@@ -313,6 +345,10 @@ export function PlanTripModal({ isOpen, onClose }: PlanTripModalProps) {
       return;
     }
     // Krok 4 zatwierdzony – wszystkie dane są już zwalidowane w krokach 1 i 3
+    if (isSuggesting) {
+      navigateToPlaner(null);
+      return;
+    }
     const place = selectedPlace ?? validateDestinationAndDates();
     if (place) navigateToPlaner(place);
   };
@@ -324,9 +360,17 @@ export function PlanTripModal({ isOpen, onClose }: PlanTripModalProps) {
 
   const answerSummary = (s: number): string => {
     switch (s) {
-      case 1: return `${planDestination}, ${planStartDate} – ${planEndDate}`;
+      case 1: {
+        const where = isSuggesting
+          ? `Zaproponuj kierunek${destinationHint.trim() ? ` (${destinationHint.trim()})` : ''}`
+          : planDestination;
+        return `${where}, ${planStartDate} – ${planEndDate}`;
+      }
       case 2: return companion || 'Bez szczególnych preferencji';
-      case 3: return `${PACE_OPTIONS.find((p) => p.id === pace)?.label ?? ''} tempo, budżet ok. ${Math.round(budgetValue)} ${DEFAULT_CURRENCY}`;
+      case 3: {
+        const travel = transport === 'any' ? 'Dowolny transport' : TRANSPORT_OPTIONS.find((t) => t.id === transport)?.label ?? '';
+        return `${travel}, ${PACE_OPTIONS.find((p) => p.id === pace)?.label.toLowerCase() ?? ''} tempo, budżet ok. ${Math.round(budgetValue)} ${DEFAULT_CURRENCY}`;
+      }
       default: {
         const labels = WIZARD_INTERESTS.filter((i) => interests.includes(i.id)).map((i) => i.label);
         return [labels.join(', '), notes.trim()].filter(Boolean).join(' · ') || 'Bez szczególnych preferencji';
@@ -496,7 +540,34 @@ export function PlanTripModal({ isOpen, onClose }: PlanTripModalProps) {
   const stepControls = (() => {
     switch (step) {
       case 1:
-        return <div className="space-y-3 pl-9">{destinationField}{datesField}</div>;
+        return (
+          <div className="space-y-3 pl-9">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={suggestDestination}
+              onClick={() => { setSuggestDestination((v) => !v); setPlanError(''); }}
+              className={cx(CHIP_BASE, 'inline-flex items-center gap-1.5', suggestDestination ? 'bg-emerald-600 border-emerald-600 text-white' : CHIP_OFF)}
+            >
+              <Compass className="w-4 h-4" />
+              Nie wiem dokąd – zaproponuj kierunek
+            </button>
+            {suggestDestination ? (
+              <input
+                type="text"
+                value={destinationHint}
+                onChange={(e) => setDestinationHint(e.target.value)}
+                maxLength={120}
+                aria-label="Wskazówka dla wyboru kierunku"
+                placeholder="Opcjonalnie: czego szukasz, np. ciepło i morze, Europa, coś w Polsce"
+                className={TEXT_INPUT}
+              />
+            ) : (
+              destinationField
+            )}
+            {datesField}
+          </div>
+        );
       case 2:
         return (
           <div className="space-y-3 pl-9">
@@ -532,6 +603,20 @@ export function PlanTripModal({ isOpen, onClose }: PlanTripModalProps) {
       case 3:
         return (
           <div className="space-y-3 pl-9">
+            <div role="radiogroup" aria-label="Środek transportu" className="flex flex-wrap gap-2">
+              {TRANSPORT_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={transport === opt.id}
+                  onClick={() => setTransport(opt.id)}
+                  className={cx(CHIP_BASE, transport === opt.id ? CHIP_ON : CHIP_OFF)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
             <div role="radiogroup" aria-label="Tempo zwiedzania" className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {PACE_OPTIONS.map((opt) => (
                 <button
