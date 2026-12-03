@@ -1,0 +1,1229 @@
+{
+  "_opis": "Hej, tu są nasze 3 podróże demo z frontu (frontend/src/mocks/trips.ts), od razu w takim kształcie, jak front chce je dostać z API – każda sekcja to inny endpoint. Ceny w PLN. Barcelona ma daty liczone od dnia, w którym zrobiłem ten plik (dziś + 15 dni), żeby zawsze była w prognozie pogody – w seedzie najlepiej też liczyć je od daty uruchomienia, a nie wpisywać na sztywno.",
+  "POST /api/trips/generate (przykład – AI wybiera kierunek)": {
+    "_uwaga": "Gdy user zaznaczy „Nie wiem dokąd”, front nie wysyła destination – AI ma samo dobrać kierunek i odesłać go w polu destination. Front liczy współrzędne celu ze współrzędnych punktów planu.",
+    "request": {
+      "startDate": "2027-03-10",
+      "endDate": "2027-03-12",
+      "budget": 3000,
+      "currency": "PLN",
+      "durationDays": 3,
+      "transportMode": "train",
+      "pace": "balanced",
+      "interests": [
+        "food",
+        "nature"
+      ],
+      "companion": "We dwoje",
+      "notes": "bez porannego pośpiechu",
+      "destinationHint": "ciepło i morze",
+      "preferences": [
+        "food",
+        "nature",
+        "We dwoje",
+        "bez porannego pośpiechu",
+        "kierunek: ciepło i morze"
+      ]
+    },
+    "response": {
+      "destination": "Lizbona, Portugalia",
+      "destinationSummary": "Ciepło, ocean i świetna kuchnia",
+      "totalEstimatedCost": 900,
+      "currency": "PLN",
+      "days": [
+        {
+          "dayNumber": 1,
+          "theme": "Alfama",
+          "activities": [
+            {
+              "time": "10:00",
+              "title": "Zamek św. Jerzego",
+              "description": "Widok na całe miasto",
+              "estimatedCost": 60,
+              "latitude": 38.7139,
+              "longitude": -9.1335,
+              "type": "activity"
+            }
+          ]
+        }
+      ],
+      "packingList": [
+        "Krem z filtrem",
+        "Wygodne buty na bruk"
+      ],
+      "localInfo": {
+        "culture": [
+          "Kawa bica pije się przy barze"
+        ],
+        "law": [
+          "…"
+        ],
+        "averageCosts": [
+          {
+            "label": "Pastel de nata",
+            "min": 1.2,
+            "max": 1.8,
+            "currency": "EUR"
+          }
+        ]
+      }
+    },
+    "transportMode_wartosci": [
+      "plane",
+      "train",
+      "car",
+      "bus",
+      "any"
+    ]
+  },
+  "GET /api/trips": [
+    {
+      "id": "3",
+      "title": "Zima w Barcelonie",
+      "location": "Barcelona, Katalonia, Hiszpania",
+      "startDate": "2026-12-01",
+      "endDate": "2026-12-16",
+      "status": "ongoing",
+      "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Sagrada_Familia_01.jpg?width=800",
+      "lat": 41.3874,
+      "lng": 2.1686,
+      "zoom": 12,
+      "budget": 9500,
+      "currency": "PLN"
+    },
+    {
+      "id": "1",
+      "title": "Włoskie Wakacje",
+      "location": "Sycylia, Włochy",
+      "startDate": "2026-05-25",
+      "endDate": "2026-05-29",
+      "status": "past",
+      "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Taormina_Teatro_Greco.jpg?width=800",
+      "lat": 37.5999,
+      "lng": 14.0154,
+      "zoom": 8,
+      "budget": 4500,
+      "currency": "PLN"
+    },
+    {
+      "id": "2",
+      "title": "Mecz Chelsea",
+      "location": "Londyn, UK",
+      "startDate": "2027-04-10",
+      "endDate": "2027-04-12",
+      "status": "upcoming",
+      "imageUrl": "https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?auto=format&fit=crop&w=800&q=80",
+      "lat": 51.5074,
+      "lng": -0.1278,
+      "zoom": 11,
+      "budget": 3500,
+      "currency": "PLN"
+    }
+  ],
+  "GET /api/trips/{id}": {
+    "1": {
+      "id": "1",
+      "title": "Włoskie Wakacje",
+      "location": "Sycylia, Włochy",
+      "startDate": "2026-05-25",
+      "endDate": "2026-05-29",
+      "status": "past",
+      "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Taormina_Teatro_Greco.jpg?width=800",
+      "lat": 37.5999,
+      "lng": 14.0154,
+      "zoom": 8,
+      "budget": 4500,
+      "currency": "PLN",
+      "days": [
+        {
+          "id": "d1",
+          "date": "2026-05-25",
+          "dayNumber": 1,
+          "customTitle": "Przylot i Katania",
+          "color": "#10b981",
+          "items": [
+            {
+              "id": "t1-d1-i1",
+              "title": "Przylot do Katanii (CTA) i odbiór auta",
+              "time": "10:00",
+              "type": "transport",
+              "lat": 37.4668,
+              "lng": 15.0664,
+              "cost": 0
+            },
+            {
+              "id": "t1-d1-i2",
+              "title": "Piazza del Duomo i Fontanna Słonia",
+              "time": "12:30",
+              "type": "activity",
+              "lat": 37.5027,
+              "lng": 15.0873,
+              "cost": 0
+            },
+            {
+              "id": "t1-d1-i3",
+              "title": "Targ rybny La Pescheria – lunch",
+              "time": "13:30",
+              "type": "activity",
+              "lat": 37.5013,
+              "lng": 15.0857,
+              "cost": 60
+            },
+            {
+              "id": "t1-d1-i4",
+              "title": "Przejazd do Taorminy",
+              "time": "16:00",
+              "type": "transport",
+              "lat": 37.8516,
+              "lng": 15.2853,
+              "cost": 40
+            }
+          ]
+        },
+        {
+          "id": "d2",
+          "date": "2026-05-26",
+          "dayNumber": 2,
+          "customTitle": "Taormina",
+          "color": "#2563eb",
+          "items": [
+            {
+              "id": "t1-d2-i1",
+              "title": "Teatr Grecki w Taorminie (bilet)",
+              "time": "09:30",
+              "type": "activity",
+              "lat": 37.8523,
+              "lng": 15.2922,
+              "cost": 65
+            },
+            {
+              "id": "t1-d2-i2",
+              "title": "Corso Umberto i Piazza IX Aprile",
+              "time": "12:00",
+              "type": "activity",
+              "lat": 37.8526,
+              "lng": 15.2869,
+              "cost": 0
+            },
+            {
+              "id": "t1-d2-i3",
+              "title": "Isola Bella – rezerwat przyrody (bilet)",
+              "time": "15:00",
+              "type": "activity",
+              "lat": 37.8501,
+              "lng": 15.3003,
+              "cost": 20
+            },
+            {
+              "id": "t1-d2-i4",
+              "title": "Kolacja: arancini i granita",
+              "time": "19:30",
+              "type": "activity",
+              "lat": 37.852,
+              "lng": 15.287,
+              "cost": 90
+            }
+          ]
+        },
+        {
+          "id": "d3",
+          "date": "2026-05-27",
+          "dayNumber": 3,
+          "customTitle": "Etna",
+          "color": "#f59e0b",
+          "items": [
+            {
+              "id": "t1-d3-i1",
+              "title": "Przejazd na Etnę (Rifugio Sapienza)",
+              "time": "08:30",
+              "type": "transport",
+              "lat": 37.6993,
+              "lng": 14.9996,
+              "cost": 30
+            },
+            {
+              "id": "t1-d3-i2",
+              "title": "Kolejka Funivia dell’Etna (bilet)",
+              "time": "09:30",
+              "type": "activity",
+              "lat": 37.6995,
+              "lng": 15.0005,
+              "cost": 230
+            },
+            {
+              "id": "t1-d3-i3",
+              "title": "Kratery Silvestri",
+              "time": "13:00",
+              "type": "activity",
+              "lat": 37.6983,
+              "lng": 15.005,
+              "cost": 0
+            },
+            {
+              "id": "t1-d3-i4",
+              "title": "Degustacja wina na zboczach Etny",
+              "time": "17:00",
+              "type": "activity",
+              "lat": 37.6176,
+              "lng": 15.0219,
+              "cost": 110
+            }
+          ]
+        },
+        {
+          "id": "d4",
+          "date": "2026-05-28",
+          "dayNumber": 4,
+          "customTitle": "Syrakuzy",
+          "color": "#9333ea",
+          "items": [
+            {
+              "id": "t1-d4-i1",
+              "title": "Przejazd do Syrakuz",
+              "time": "09:00",
+              "type": "transport",
+              "lat": 37.0755,
+              "lng": 15.2866,
+              "cost": 40
+            },
+            {
+              "id": "t1-d4-i2",
+              "title": "Park Archeologiczny Neapolis (bilet)",
+              "time": "10:00",
+              "type": "activity",
+              "lat": 37.0755,
+              "lng": 15.2743,
+              "cost": 80
+            },
+            {
+              "id": "t1-d4-i3",
+              "title": "Ortygia i Katedra w Syrakuzach (bilet)",
+              "time": "13:00",
+              "type": "activity",
+              "lat": 37.0597,
+              "lng": 15.2933,
+              "cost": 10
+            },
+            {
+              "id": "t1-d4-i4",
+              "title": "Źródło Aretuzy",
+              "time": "15:00",
+              "type": "activity",
+              "lat": 37.059,
+              "lng": 15.2908,
+              "cost": 0
+            }
+          ]
+        },
+        {
+          "id": "d5",
+          "date": "2026-05-29",
+          "dayNumber": 5,
+          "customTitle": "Wylot",
+          "color": "#f43f5e",
+          "items": [
+            {
+              "id": "t1-d5-i1",
+              "title": "Castelmola – punkt widokowy",
+              "time": "09:00",
+              "type": "activity",
+              "lat": 37.8597,
+              "lng": 15.2785,
+              "cost": 0
+            },
+            {
+              "id": "t1-d5-i2",
+              "title": "Zwrot auta i wylot z Katanii",
+              "time": "13:00",
+              "type": "transport",
+              "lat": 37.4668,
+              "lng": 15.0664,
+              "cost": 0
+            }
+          ]
+        }
+      ]
+    },
+    "2": {
+      "id": "2",
+      "title": "Mecz Chelsea",
+      "location": "Londyn, UK",
+      "startDate": "2027-04-10",
+      "endDate": "2027-04-12",
+      "status": "upcoming",
+      "imageUrl": "https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?auto=format&fit=crop&w=800&q=80",
+      "lat": 51.5074,
+      "lng": -0.1278,
+      "zoom": 11,
+      "budget": 3500,
+      "currency": "PLN",
+      "days": [
+        {
+          "id": "d1",
+          "date": "2027-04-10",
+          "dayNumber": 1,
+          "customTitle": "Przylot i mecz",
+          "color": "#10b981",
+          "items": [
+            {
+              "id": "t2-d1-i1",
+              "title": "Przylot na Luton (LTN) i transfer do centrum",
+              "time": "09:30",
+              "type": "transport",
+              "lat": 51.8747,
+              "lng": -0.3683,
+              "cost": 0
+            },
+            {
+              "id": "t2-d1-i2",
+              "title": "Westminster i Big Ben",
+              "time": "13:00",
+              "type": "activity",
+              "lat": 51.5007,
+              "lng": -0.1246,
+              "cost": 0
+            },
+            {
+              "id": "t2-d1-i3",
+              "title": "Mecz Chelsea – Stamford Bridge (bilet)",
+              "time": "15:30",
+              "type": "activity",
+              "lat": 51.4817,
+              "lng": -0.191,
+              "cost": 650
+            },
+            {
+              "id": "t2-d1-i4",
+              "title": "Kolacja w pubie przy Stamford Bridge",
+              "time": "19:30",
+              "type": "activity",
+              "lat": 51.4806,
+              "lng": -0.1907,
+              "cost": 90
+            }
+          ]
+        },
+        {
+          "id": "d2",
+          "date": "2027-04-11",
+          "dayNumber": 2,
+          "customTitle": "Zwiedzanie centrum",
+          "color": "#2563eb",
+          "items": [
+            {
+              "id": "t2-d2-i1",
+              "title": "British Museum (wstęp wolny)",
+              "time": "10:00",
+              "type": "activity",
+              "lat": 51.5194,
+              "lng": -0.127,
+              "cost": 0
+            },
+            {
+              "id": "t2-d2-i2",
+              "title": "Covent Garden – lunch",
+              "time": "13:00",
+              "type": "activity",
+              "lat": 51.5117,
+              "lng": -0.124,
+              "cost": 70
+            },
+            {
+              "id": "t2-d2-i3",
+              "title": "London Eye (bilet)",
+              "time": "15:00",
+              "type": "activity",
+              "lat": 51.5033,
+              "lng": -0.1196,
+              "cost": 175
+            },
+            {
+              "id": "t2-d2-i4",
+              "title": "Tower Bridge o zachodzie słońca",
+              "time": "18:00",
+              "type": "activity",
+              "lat": 51.5055,
+              "lng": -0.0754,
+              "cost": 0
+            }
+          ]
+        },
+        {
+          "id": "d3",
+          "date": "2027-04-12",
+          "dayNumber": 3,
+          "customTitle": "Camden i wylot",
+          "color": "#f59e0b",
+          "items": [
+            {
+              "id": "t2-d3-i1",
+              "title": "Camden Market",
+              "time": "10:00",
+              "type": "activity",
+              "lat": 51.5414,
+              "lng": -0.1462,
+              "cost": 50
+            },
+            {
+              "id": "t2-d3-i2",
+              "title": "Hyde Park",
+              "time": "13:30",
+              "type": "activity",
+              "lat": 51.5073,
+              "lng": -0.1657,
+              "cost": 0
+            },
+            {
+              "id": "t2-d3-i3",
+              "title": "Transfer na Luton i wylot",
+              "time": "17:00",
+              "type": "transport",
+              "lat": 51.8747,
+              "lng": -0.3683,
+              "cost": 0
+            }
+          ]
+        }
+      ]
+    },
+    "3": {
+      "id": "3",
+      "title": "Zima w Barcelonie",
+      "location": "Barcelona, Katalonia, Hiszpania",
+      "startDate": "2026-12-01",
+      "endDate": "2026-12-16",
+      "status": "ongoing",
+      "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Sagrada_Familia_01.jpg?width=800",
+      "lat": 41.3874,
+      "lng": 2.1686,
+      "zoom": 12,
+      "budget": 9500,
+      "currency": "PLN",
+      "days": [
+        {
+          "id": "d1",
+          "date": "2026-12-01",
+          "dayNumber": 1,
+          "customTitle": "Przylot i La Rambla",
+          "color": "#10b981",
+          "items": [
+            {
+              "id": "t3-d1-i1",
+              "title": "Przylot na lotnisko El Prat (BCN) i Aerobús do centrum",
+              "time": "12:00",
+              "type": "transport",
+              "lat": 41.2974,
+              "lng": 2.0833,
+              "cost": 0
+            },
+            {
+              "id": "t3-d1-i2",
+              "title": "Spacer po La Rambli",
+              "time": "15:00",
+              "type": "activity",
+              "lat": 41.3809,
+              "lng": 2.1735,
+              "cost": 0
+            },
+            {
+              "id": "t3-d1-i3",
+              "title": "Mercat de la Boqueria",
+              "time": "16:30",
+              "type": "activity",
+              "lat": 41.3818,
+              "lng": 2.1716,
+              "cost": 60
+            }
+          ]
+        },
+        {
+          "id": "d2",
+          "date": "2026-12-02",
+          "dayNumber": 2,
+          "customTitle": "Dzielnica Gotycka",
+          "color": "#2563eb",
+          "items": [
+            {
+              "id": "t3-d2-i1",
+              "title": "Katedra w Barcelonie (bilet)",
+              "time": "10:00",
+              "type": "activity",
+              "lat": 41.3839,
+              "lng": 2.1763,
+              "cost": 70
+            },
+            {
+              "id": "t3-d2-i2",
+              "title": "Plaça Reial",
+              "time": "12:00",
+              "type": "activity",
+              "lat": 41.3801,
+              "lng": 2.1754,
+              "cost": 0
+            },
+            {
+              "id": "t3-d2-i3",
+              "title": "Muzeum Picassa (bilet)",
+              "time": "15:00",
+              "type": "activity",
+              "lat": 41.3852,
+              "lng": 2.181,
+              "cost": 70
+            }
+          ]
+        },
+        {
+          "id": "d3",
+          "date": "2026-12-03",
+          "dayNumber": 3,
+          "customTitle": "Sagrada Família",
+          "color": "#f59e0b",
+          "items": [
+            {
+              "id": "t3-d3-i1",
+              "title": "Sagrada Família (bilet z wejściem na wieżę)",
+              "time": "09:30",
+              "type": "activity",
+              "lat": 41.4036,
+              "lng": 2.1744,
+              "cost": 160
+            },
+            {
+              "id": "t3-d3-i2",
+              "title": "Recinte Modernista de Sant Pau (bilet)",
+              "time": "13:00",
+              "type": "activity",
+              "lat": 41.4114,
+              "lng": 2.1744,
+              "cost": 75
+            }
+          ]
+        },
+        {
+          "id": "d4",
+          "date": "2026-12-04",
+          "dayNumber": 4,
+          "customTitle": "Śladami Gaudíego",
+          "color": "#9333ea",
+          "items": [
+            {
+              "id": "t3-d4-i1",
+              "title": "Casa Batlló (bilet)",
+              "time": "10:00",
+              "type": "activity",
+              "lat": 41.3917,
+              "lng": 2.1649,
+              "cost": 160
+            },
+            {
+              "id": "t3-d4-i2",
+              "title": "Casa Milà – La Pedrera (bilet)",
+              "time": "12:30",
+              "type": "activity",
+              "lat": 41.3954,
+              "lng": 2.162,
+              "cost": 125
+            },
+            {
+              "id": "t3-d4-i3",
+              "title": "Passeig de Gràcia – spacer",
+              "time": "15:00",
+              "type": "activity",
+              "lat": 41.392,
+              "lng": 2.165,
+              "cost": 0
+            }
+          ]
+        },
+        {
+          "id": "d5",
+          "date": "2026-12-05",
+          "dayNumber": 5,
+          "customTitle": "Park Güell i Gràcia",
+          "color": "#f43f5e",
+          "items": [
+            {
+              "id": "t3-d5-i1",
+              "title": "Park Güell (bilet)",
+              "time": "09:30",
+              "type": "activity",
+              "lat": 41.4145,
+              "lng": 2.1527,
+              "cost": 80
+            },
+            {
+              "id": "t3-d5-i2",
+              "title": "Gràcia – lunch",
+              "time": "13:00",
+              "type": "activity",
+              "lat": 41.4036,
+              "lng": 2.1567,
+              "cost": 70
+            },
+            {
+              "id": "t3-d5-i3",
+              "title": "Bunkers del Carmel – punkt widokowy",
+              "time": "17:00",
+              "type": "activity",
+              "lat": 41.419,
+              "lng": 2.1617,
+              "cost": 0
+            }
+          ]
+        },
+        {
+          "id": "d6",
+          "date": "2026-12-06",
+          "dayNumber": 6,
+          "customTitle": "Montjuïc",
+          "color": "#ea580c",
+          "items": [
+            {
+              "id": "t3-d6-i1",
+              "title": "Kolejka linowa Telefèric de Montjuïc (bilet)",
+              "time": "10:00",
+              "type": "activity",
+              "lat": 41.3716,
+              "lng": 2.1659,
+              "cost": 65
+            },
+            {
+              "id": "t3-d6-i2",
+              "title": "Zamek Montjuïc (bilet)",
+              "time": "11:00",
+              "type": "activity",
+              "lat": 41.3634,
+              "lng": 2.1663,
+              "cost": 25
+            },
+            {
+              "id": "t3-d6-i3",
+              "title": "Muzeum Sztuki Katalonii – MNAC (bilet)",
+              "time": "14:00",
+              "type": "activity",
+              "lat": 41.3685,
+              "lng": 2.1534,
+              "cost": 55
+            }
+          ]
+        },
+        {
+          "id": "d7",
+          "date": "2026-12-07",
+          "dayNumber": 7,
+          "customTitle": "Plaże i port",
+          "color": "#10b981",
+          "items": [
+            {
+              "id": "t3-d7-i1",
+              "title": "Plaża Barceloneta",
+              "time": "10:30",
+              "type": "activity",
+              "lat": 41.3784,
+              "lng": 2.1925,
+              "cost": 0
+            },
+            {
+              "id": "t3-d7-i2",
+              "title": "Paella w Barcelonecie",
+              "time": "13:30",
+              "type": "activity",
+              "lat": 41.38,
+              "lng": 2.189,
+              "cost": 90
+            },
+            {
+              "id": "t3-d7-i3",
+              "title": "Port Olímpic",
+              "time": "16:00",
+              "type": "activity",
+              "lat": 41.387,
+              "lng": 2.198,
+              "cost": 0
+            }
+          ]
+        },
+        {
+          "id": "d8",
+          "date": "2026-12-08",
+          "dayNumber": 8,
+          "customTitle": "Wycieczka: Montserrat",
+          "color": "#2563eb",
+          "items": [
+            {
+              "id": "t3-d8-i1",
+              "title": "Pociąg R5 z Plaça d’Espanya (bilet łączony z kolejką)",
+              "time": "08:30",
+              "type": "transport",
+              "lat": 41.375,
+              "lng": 2.149,
+              "cost": 200
+            },
+            {
+              "id": "t3-d8-i2",
+              "title": "Klasztor Montserrat",
+              "time": "10:30",
+              "type": "activity",
+              "lat": 41.5934,
+              "lng": 1.8378,
+              "cost": 0
+            },
+            {
+              "id": "t3-d8-i3",
+              "title": "Powrót do Barcelony",
+              "time": "15:00",
+              "type": "transport",
+              "lat": 41.375,
+              "lng": 2.149,
+              "cost": 0
+            }
+          ]
+        },
+        {
+          "id": "d9",
+          "date": "2026-12-09",
+          "dayNumber": 9,
+          "customTitle": "Ciutadella i El Born",
+          "color": "#f59e0b",
+          "items": [
+            {
+              "id": "t3-d9-i1",
+              "title": "Parc de la Ciutadella",
+              "time": "11:00",
+              "type": "activity",
+              "lat": 41.3881,
+              "lng": 2.1873,
+              "cost": 0
+            },
+            {
+              "id": "t3-d9-i2",
+              "title": "El Born – tapas",
+              "time": "13:00",
+              "type": "activity",
+              "lat": 41.3851,
+              "lng": 2.1834,
+              "cost": 80
+            },
+            {
+              "id": "t3-d9-i3",
+              "title": "Palau de la Música Catalana (bilet)",
+              "time": "16:00",
+              "type": "activity",
+              "lat": 41.3876,
+              "lng": 2.1753,
+              "cost": 100
+            }
+          ]
+        },
+        {
+          "id": "d10",
+          "date": "2026-12-10",
+          "dayNumber": 10,
+          "customTitle": "Camp Nou i Pedralbes",
+          "color": "#9333ea",
+          "items": [
+            {
+              "id": "t3-d10-i1",
+              "title": "Spotify Camp Nou – muzeum i stadion (bilet)",
+              "time": "10:00",
+              "type": "activity",
+              "lat": 41.3809,
+              "lng": 2.1228,
+              "cost": 135
+            },
+            {
+              "id": "t3-d10-i2",
+              "title": "Klasztor Pedralbes (bilet)",
+              "time": "15:00",
+              "type": "activity",
+              "lat": 41.3953,
+              "lng": 2.1124,
+              "cost": 25
+            }
+          ]
+        },
+        {
+          "id": "d11",
+          "date": "2026-12-11",
+          "dayNumber": 11,
+          "customTitle": "Wycieczka: Girona",
+          "color": "#f43f5e",
+          "items": [
+            {
+              "id": "t3-d11-i1",
+              "title": "Pociąg do Girony z Barcelona Sants (bilet)",
+              "time": "09:00",
+              "type": "transport",
+              "lat": 41.3792,
+              "lng": 2.14,
+              "cost": 130
+            },
+            {
+              "id": "t3-d11-i2",
+              "title": "Stare miasto w Gironie",
+              "time": "10:30",
+              "type": "activity",
+              "lat": 41.9869,
+              "lng": 2.8256,
+              "cost": 0
+            },
+            {
+              "id": "t3-d11-i3",
+              "title": "Katedra w Gironie (bilet)",
+              "time": "14:00",
+              "type": "activity",
+              "lat": 41.9874,
+              "lng": 2.8261,
+              "cost": 30
+            },
+            {
+              "id": "t3-d11-i4",
+              "title": "Powrót do Barcelony",
+              "time": "18:00",
+              "type": "transport",
+              "lat": 41.3792,
+              "lng": 2.14,
+              "cost": 0
+            }
+          ]
+        },
+        {
+          "id": "d12",
+          "date": "2026-12-12",
+          "dayNumber": 12,
+          "customTitle": "Wycieczka: Sitges",
+          "color": "#ea580c",
+          "items": [
+            {
+              "id": "t3-d12-i1",
+              "title": "Pociąg do Sitges (bilet)",
+              "time": "10:00",
+              "type": "transport",
+              "lat": 41.392,
+              "lng": 2.165,
+              "cost": 45
+            },
+            {
+              "id": "t3-d12-i2",
+              "title": "Plaża i stare miasto w Sitges",
+              "time": "11:00",
+              "type": "activity",
+              "lat": 41.235,
+              "lng": 1.811,
+              "cost": 0
+            },
+            {
+              "id": "t3-d12-i3",
+              "title": "Powrót do Barcelony",
+              "time": "17:00",
+              "type": "transport",
+              "lat": 41.392,
+              "lng": 2.165,
+              "cost": 0
+            }
+          ]
+        },
+        {
+          "id": "d13",
+          "date": "2026-12-13",
+          "dayNumber": 13,
+          "customTitle": "Tibidabo",
+          "color": "#10b981",
+          "items": [
+            {
+              "id": "t3-d13-i1",
+              "title": "Park rozrywki Tibidabo (bilet)",
+              "time": "11:00",
+              "type": "activity",
+              "lat": 41.4224,
+              "lng": 2.1186,
+              "cost": 155
+            },
+            {
+              "id": "t3-d13-i2",
+              "title": "Świątynia Sagrat Cor – punkt widokowy",
+              "time": "16:00",
+              "type": "activity",
+              "lat": 41.422,
+              "lng": 2.119,
+              "cost": 0
+            }
+          ]
+        },
+        {
+          "id": "d14",
+          "date": "2026-12-14",
+          "dayNumber": 14,
+          "customTitle": "Nauka i zakupy",
+          "color": "#2563eb",
+          "items": [
+            {
+              "id": "t3-d14-i1",
+              "title": "CosmoCaixa – muzeum nauki (bilet)",
+              "time": "10:00",
+              "type": "activity",
+              "lat": 41.413,
+              "lng": 2.1312,
+              "cost": 30
+            },
+            {
+              "id": "t3-d14-i2",
+              "title": "Zakupy na Passeig de Gràcia",
+              "time": "15:00",
+              "type": "activity",
+              "lat": 41.392,
+              "lng": 2.165,
+              "cost": 0
+            }
+          ]
+        },
+        {
+          "id": "d15",
+          "date": "2026-12-15",
+          "dayNumber": 15,
+          "customTitle": "Sant Antoni i Poble Espanyol",
+          "color": "#f59e0b",
+          "items": [
+            {
+              "id": "t3-d15-i1",
+              "title": "Mercat de Sant Antoni",
+              "time": "10:00",
+              "type": "activity",
+              "lat": 41.3786,
+              "lng": 2.162,
+              "cost": 0
+            },
+            {
+              "id": "t3-d15-i2",
+              "title": "Poble Espanyol (bilet)",
+              "time": "13:00",
+              "type": "activity",
+              "lat": 41.3693,
+              "lng": 2.147,
+              "cost": 70
+            },
+            {
+              "id": "t3-d15-i3",
+              "title": "Kolacja pożegnalna w El Born",
+              "time": "19:00",
+              "type": "activity",
+              "lat": 41.3851,
+              "lng": 2.1834,
+              "cost": 150
+            }
+          ]
+        },
+        {
+          "id": "d16",
+          "date": "2026-12-16",
+          "dayNumber": 16,
+          "customTitle": "Wylot",
+          "color": "#9333ea",
+          "items": [
+            {
+              "id": "t3-d16-i1",
+              "title": "Ostatni spacer po Port Vell",
+              "time": "10:00",
+              "type": "activity",
+              "lat": 41.3755,
+              "lng": 2.1817,
+              "cost": 0
+            },
+            {
+              "id": "t3-d16-i2",
+              "title": "Transfer na lotnisko El Prat i wylot",
+              "time": "14:00",
+              "type": "transport",
+              "lat": 41.2974,
+              "lng": 2.0833,
+              "cost": 0
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "GET /api/trips/{id}/budget": {
+    "1": {
+      "totalBudget": 4500,
+      "currency": "PLN",
+      "fixedExpenses": [
+        {
+          "id": "t1-b1",
+          "title": "Lot Kraków (KRK) – Katania (CTA), w obie strony",
+          "category": "Loty",
+          "cost": 980,
+          "currency": "PLN"
+        },
+        {
+          "id": "t1-b2",
+          "title": "Hotel w Taorminie, 4 noce",
+          "category": "Hotel",
+          "cost": 1650,
+          "currency": "PLN"
+        },
+        {
+          "id": "t1-b3",
+          "title": "Wynajem auta (Fiat Panda), 5 dni",
+          "category": "Wynajem auta",
+          "cost": 620,
+          "currency": "PLN"
+        },
+        {
+          "id": "t1-b4",
+          "title": "Ubezpieczenie podróżne",
+          "category": "Ubezpieczenie",
+          "cost": 60,
+          "currency": "PLN"
+        }
+      ]
+    },
+    "2": {
+      "totalBudget": 3500,
+      "currency": "PLN",
+      "fixedExpenses": [
+        {
+          "id": "t2-b1",
+          "title": "Lot Kraków (KRK) – Londyn Luton (LTN), w obie strony",
+          "category": "Loty",
+          "cost": 650,
+          "currency": "PLN"
+        },
+        {
+          "id": "t2-b2",
+          "title": "Hotel w Earl’s Court, 2 noce",
+          "category": "Hotel",
+          "cost": 1200,
+          "currency": "PLN"
+        },
+        {
+          "id": "t2-b3",
+          "title": "Transfer Luton – centrum, w obie strony",
+          "category": "Transport",
+          "cost": 90,
+          "currency": "PLN"
+        },
+        {
+          "id": "t2-b4",
+          "title": "Ubezpieczenie podróżne",
+          "category": "Ubezpieczenie",
+          "cost": 50,
+          "currency": "PLN"
+        }
+      ]
+    },
+    "3": {
+      "totalBudget": 9500,
+      "currency": "PLN",
+      "fixedExpenses": [
+        {
+          "id": "t3-b1",
+          "title": "Lot Katowice (KTW) – Barcelona (BCN), w obie strony",
+          "category": "Loty",
+          "cost": 1100,
+          "currency": "PLN"
+        },
+        {
+          "id": "t3-b2",
+          "title": "Apartament w Eixample, 15 nocy",
+          "category": "Hotel",
+          "cost": 5400,
+          "currency": "PLN"
+        },
+        {
+          "id": "t3-b3",
+          "title": "Bilety komunikacji miejskiej (T-casual) i Aerobús",
+          "category": "Transport",
+          "cost": 180,
+          "currency": "PLN"
+        },
+        {
+          "id": "t3-b4",
+          "title": "Ubezpieczenie podróżne",
+          "category": "Ubezpieczenie",
+          "cost": 120,
+          "currency": "PLN"
+        }
+      ]
+    }
+  },
+  "GET /api/trips/{id}/packing": {
+    "1": [
+      {
+        "id": "t1-p1",
+        "text": "Dowód osobisty",
+        "packed": true
+      },
+      {
+        "id": "t1-p2",
+        "text": "Prawo jazdy",
+        "packed": true
+      },
+      {
+        "id": "t1-p3",
+        "text": "Ładowarka do telefonu",
+        "packed": true
+      },
+      {
+        "id": "t1-p4",
+        "text": "Krem z filtrem",
+        "packed": true
+      }
+    ],
+    "2": [
+      {
+        "id": "t2-p1",
+        "text": "Paszport",
+        "packed": false
+      },
+      {
+        "id": "t2-p2",
+        "text": "Bilet na mecz (aplikacja Chelsea FC)",
+        "packed": false
+      },
+      {
+        "id": "t2-p3",
+        "text": "Adapter do gniazdek typu G",
+        "packed": false
+      }
+    ],
+    "3": [
+      {
+        "id": "t3-p1",
+        "text": "Dowód osobisty",
+        "packed": true
+      },
+      {
+        "id": "t3-p2",
+        "text": "Ładowarka do telefonu",
+        "packed": true
+      },
+      {
+        "id": "t3-p3",
+        "text": "Wygodne buty do chodzenia",
+        "packed": false
+      },
+      {
+        "id": "t3-p4",
+        "text": "Kurtka na chłodne wieczory",
+        "packed": false
+      }
+    ]
+  },
+  "GET /api/visited-places": [
+    {
+      "id": "v1",
+      "name": "Londyn",
+      "displayName": "Londyn, UK",
+      "lat": 51.5074,
+      "lng": -0.1278
+    },
+    {
+      "id": "v2",
+      "name": "Wrocław",
+      "displayName": "Wrocław, Polska",
+      "lat": 51.1079,
+      "lng": 17.0385
+    }
+  ]
+}

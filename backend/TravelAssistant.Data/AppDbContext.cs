@@ -15,6 +15,16 @@ public class AppDbContext : DbContext
     public DbSet<TripDay> TripDays => Set<TripDay>();
     public DbSet<TripItem> TripItems => Set<TripItem>();
     public DbSet<PackingListItem> PackingListItems => Set<PackingListItem>();
+    public DbSet<BudgetItem> BudgetItems => Set<BudgetItem>();
+    public DbSet<VisitedPlace> VisitedPlaces => Set<VisitedPlace>();
+    public DbSet<CountryInfo> Countries => Set<CountryInfo>();
+
+    /// <summary>Dozwolone kategorie kosztów (zgodne z BUDGET_CATEGORIES we froncie).</summary>
+    public static readonly string[] BudgetCategories =
+        { "Loty", "Hotel", "Wynajem auta", "Ubezpieczenie", "Transport", "Jedzenie", "Atrakcje", "Inne" };
+
+    /// <summary>Dozwolone rodzaje odwiedzonych miejsc.</summary>
+    public static readonly string[] PlaceKinds = { "city", "region", "country", "other" };
 
     /// <summary>Wspólna konfiguracja providera (runtime + narzędzie dotnet ef).</summary>
     public static void Configure(DbContextOptionsBuilder options, string connectionString) =>
@@ -85,6 +95,8 @@ public class AppDbContext : DbContext
             e.Property(x => x.Destination).HasMaxLength(255);
             e.Property(x => x.TotalEstimatedCost).HasPrecision(12, 2);
             e.Property(x => x.RawLlmResponse).HasColumnType("jsonb");
+            e.Property(x => x.LocalInfo).HasColumnType("jsonb");
+            e.Property(x => x.Model).HasMaxLength(50);
             e.Property(x => x.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
             e.Property(x => x.UpdatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
 
@@ -164,6 +176,85 @@ public class AppDbContext : DbContext
                 .WithMany(p => p.PackingItems)
                 .HasForeignKey(x => x.TripPlanId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ---------------- budget_items ----------------
+        b.Entity<BudgetItem>(e =>
+        {
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("chk_budget_items_category",
+                    "category IN ('Loty', 'Hotel', 'Wynajem auta', 'Ubezpieczenie', 'Transport', 'Jedzenie', 'Atrakcje', 'Inne')");
+                t.HasCheckConstraint("chk_budget_items_cost", "cost >= 0");
+                t.HasCheckConstraint("chk_budget_items_stay",
+                    "check_out IS NULL OR check_in IS NULL OR check_out >= check_in");
+            });
+
+            e.Property(x => x.Id).HasDefaultValueSql("uuid_generate_v4()");
+            e.Property(x => x.Title).HasMaxLength(255);
+            e.Property(x => x.Category).HasMaxLength(30).HasDefaultValue("Inne");
+            e.Property(x => x.Cost).HasPrecision(12, 2);
+            e.Property(x => x.Currency).HasColumnType("character(3)").HasDefaultValue("PLN");
+            e.Property(x => x.FromAirport).HasMaxLength(10);
+            e.Property(x => x.ToAirport).HasMaxLength(10);
+            e.Property(x => x.BookingRef).HasMaxLength(50);
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            e.HasIndex(x => new { x.TripPlanId, x.OrderIndex });
+
+            e.HasOne(x => x.TripPlan)
+                .WithMany(p => p.BudgetItems)
+                .HasForeignKey(x => x.TripPlanId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ---------------- visited_places ----------------
+        b.Entity<VisitedPlace>(e =>
+        {
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("chk_visited_places_kind", "kind IN ('city', 'region', 'country', 'other')");
+                t.HasCheckConstraint("chk_visited_places_lat", "lat BETWEEN -90 AND 90");
+                t.HasCheckConstraint("chk_visited_places_lng", "lng BETWEEN -180 AND 180");
+                t.HasCheckConstraint("chk_visited_places_color", "color IS NULL OR color ~ '^#[0-9A-Fa-f]{6}$'");
+            });
+
+            e.Property(x => x.Id).HasDefaultValueSql("uuid_generate_v4()");
+            e.Property(x => x.Name).HasMaxLength(255);
+            e.Property(x => x.DisplayName).HasMaxLength(500);
+            e.Property(x => x.CountryCode).HasColumnType("character(2)");
+            e.Property(x => x.Kind).HasMaxLength(20).HasDefaultValue("city");
+            e.Property(x => x.Color).HasMaxLength(7);
+            e.Property(x => x.VisitedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            // To samo miejsce nie może być dodane dwa razy przez tego samego użytkownika
+            e.HasIndex(x => new { x.UserId, x.Lat, x.Lng })
+                .IsUnique()
+                .HasDatabaseName("uq_visited_places_user_point");
+
+            e.HasOne(x => x.User)
+                .WithMany(u => u.VisitedPlaces)
+                .HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ---------------- country_info (bufor REST Countries) ----------------
+        b.Entity<CountryInfo>(e =>
+        {
+            e.ToTable("country_info", t =>
+            {
+                t.HasCheckConstraint("chk_country_info_code", "code ~ '^[A-Z]{2}$'");
+                t.HasCheckConstraint("chk_country_info_driving_side", "driving_side IS NULL OR driving_side IN ('left', 'right')");
+            });
+
+            e.HasKey(x => x.Code);
+            e.Property(x => x.Code).HasColumnType("character(2)");
+            e.Property(x => x.Name).HasMaxLength(255);
+            e.Property(x => x.FlagUrl).HasMaxLength(500);
+            e.Property(x => x.Capital).HasMaxLength(255);
+            e.Property(x => x.Currencies).HasColumnType("jsonb");
+            e.Property(x => x.DrivingSide).HasMaxLength(5);
+            e.Property(x => x.FetchedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
         });
 
         SeedData.Apply(b);
