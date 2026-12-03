@@ -21,4 +21,10 @@ public class TripRequestDto
     public string TransportMode { get; set; } = string.Empty;
 
     public List<string> Preferences { get; set; } = new();
+
+    // Opcjonalne pola z formularza na frontendzie:
+    public string? Currency { get; set; }
+    public string? Pace { get; set; }
+    public string? Companion { get; set; }
+    public string? Notes { get; set; }
 }

@@ -37,3 +37,17 @@ C:\Users\Karik\Projekt_inż_BACKEND-AI\PROJEKT-INZYNIERSKI\backend\TravelAssista
 C:\Users\Karik\Projekt_inż_BACKEND-AI\PROJEKT-INZYNIERSKI\backend\TravelAssistant.API\obj\Debug\net8.0\TravelAssistant.API.pdb
 C:\Users\Karik\Projekt_inż_BACKEND-AI\PROJEKT-INZYNIERSKI\backend\TravelAssistant.API\obj\Debug\net8.0\TravelAssistant.API.genruntimeconfig.cache
 C:\Users\Karik\Projekt_inż_BACKEND-AI\PROJEKT-INZYNIERSKI\backend\TravelAssistant.API\obj\Debug\net8.0\ref\TravelAssistant.API.dll
+C:\Users\Karik\Projekt_inż_BACKEND-AI\PROJEKT-INZYNIERSKI\backend\TravelAssistant.API\bin\Debug\net8.0\EFCore.NamingConventions.dll
+C:\Users\Karik\Projekt_inż_BACKEND-AI\PROJEKT-INZYNIERSKI\backend\TravelAssistant.API\bin\Debug\net8.0\Microsoft.EntityFrameworkCore.dll
+C:\Users\Karik\Projekt_inż_BACKEND-AI\PROJEKT-INZYNIERSKI\backend\TravelAssistant.API\bin\Debug\net8.0\Microsoft.EntityFrameworkCore.Abstractions.dll
+C:\Users\Karik\Projekt_inż_BACKEND-AI\PROJEKT-INZYNIERSKI\backend\TravelAssistant.API\bin\Debug\net8.0\Microsoft.EntityFrameworkCore.Relational.dll
+C:\Users\Karik\Projekt_inż_BACKEND-AI\PROJEKT-INZYNIERSKI\backend\TravelAssistant.API\bin\Debug\net8.0\Microsoft.Extensions.Caching.Memory.dll
+C:\Users\Karik\Projekt_inż_BACKEND-AI\PROJEKT-INZYNIERSKI\backend\TravelAssistant.API\bin\Debug\net8.0\Microsoft.Extensions.DependencyInjection.dll
+C:\Users\Karik\Projekt_inż_BACKEND-AI\PROJEKT-INZYNIERSKI\backend\TravelAssistant.API\bin\Debug\net8.0\Microsoft.Extensions.DependencyInjection.Abstractions.dll
+C:\Users\Karik\Projekt_inż_BACKEND-AI\PROJEKT-INZYNIERSKI\backend\TravelAssistant.API\bin\Debug\net8.0\Microsoft.Extensions.Logging.dll
+C:\Users\Karik\Projekt_inż_BACKEND-AI\PROJEKT-INZYNIERSKI\backend\TravelAssistant.API\bin\Debug\net8.0\Microsoft.Extensions.Logging.Abstractions.dll
+C:\Users\Karik\Projekt_inż_BACKEND-AI\PROJEKT-INZYNIERSKI\backend\TravelAssistant.API\bin\Debug\net8.0\Microsoft.Extensions.Options.dll
+C:\Users\Karik\Projekt_inż_BACKEND-AI\PROJEKT-INZYNIERSKI\backend\TravelAssistant.API\bin\Debug\net8.0\Npgsql.dll
+C:\Users\Karik\Projekt_inż_BACKEND-AI\PROJEKT-INZYNIERSKI\backend\TravelAssistant.API\bin\Debug\net8.0\Npgsql.EntityFrameworkCore.PostgreSQL.dll
+C:\Users\Karik\Projekt_inż_BACKEND-AI\PROJEKT-INZYNIERSKI\backend\TravelAssistant.API\bin\Debug\net8.0\TravelAssistant.Data.dll
+C:\Users\Karik\Projekt_inż_BACKEND-AI\PROJEKT-INZYNIERSKI\backend\TravelAssistant.API\bin\Debug\net8.0\TravelAssistant.Data.pdb

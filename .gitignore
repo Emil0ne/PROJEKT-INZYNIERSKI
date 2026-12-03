@@ -17,3 +17,7 @@ dist/
 .idea/
 .DS_Store
 Thumbs.db
+
+bin/
+obj/
+.env.local

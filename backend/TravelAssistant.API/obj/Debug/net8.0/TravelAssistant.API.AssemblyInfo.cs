@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("TravelAssistant.API")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+99693f7133e3bfb8626d923b19e0c51cb3340e54")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+e0652e22c5f83c42e55ac8637ba63dc35f30f7c1")]
 [assembly: System.Reflection.AssemblyProductAttribute("TravelAssistant.API")]
 [assembly: System.Reflection.AssemblyTitleAttribute("TravelAssistant.API")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
