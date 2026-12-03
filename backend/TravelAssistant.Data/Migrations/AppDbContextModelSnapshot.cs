@@ -17,11 +17,65 @@ namespace TravelAssistant.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.11")
+                .HasAnnotation("ProductVersion", "8.0.34")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "uuid-ossp");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("TravelAssistant.Data.Entities.BudgetItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("uuid_generate_v4()");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasDefaultValue("Inne")
+                        .HasColumnName("category");
+
+                    b.Property<decimal>("Cost")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("cost");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("character(3)")
+                        .HasDefaultValue("PLN")
+                        .HasColumnName("currency");
+
+                    b.Property<int>("OrderIndex")
+                        .HasColumnType("integer")
+                        .HasColumnName("order_index");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("title");
+
+                    b.Property<Guid>("TripPlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trip_plan_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_budget_items");
+
+                    b.HasIndex("TripPlanId", "OrderIndex")
+                        .HasDatabaseName("ix_budget_items_trip_plan_id_order_index");
+
+                    b.ToTable("budget_items", null, t =>
+                        {
+                            t.HasCheckConstraint("chk_budget_items_cost", "cost >= 0");
+                        });
+                });
 
             modelBuilder.Entity("TravelAssistant.Data.Entities.PackingListItem", b =>
                 {
@@ -661,6 +715,76 @@ namespace TravelAssistant.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TravelAssistant.Data.Entities.VisitedPlace", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("uuid_generate_v4()");
+
+                    b.Property<string>("Color")
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)")
+                        .HasColumnName("color");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<string>("DisplayName")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("display_name");
+
+                    b.Property<double>("Lat")
+                        .HasColumnType("double precision")
+                        .HasColumnName("lat");
+
+                    b.Property<double>("Lng")
+                        .HasColumnType("double precision")
+                        .HasColumnName("lng");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_visited_places");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_visited_places_user_id");
+
+                    b.ToTable("visited_places", null, t =>
+                        {
+                            t.HasCheckConstraint("chk_visited_places_color", "color IS NULL OR color ~ '^#[0-9A-Fa-f]{6}$'");
+
+                            t.HasCheckConstraint("chk_visited_places_lat", "lat BETWEEN -90 AND 90");
+
+                            t.HasCheckConstraint("chk_visited_places_lng", "lng BETWEEN -180 AND 180");
+                        });
+                });
+
+            modelBuilder.Entity("TravelAssistant.Data.Entities.BudgetItem", b =>
+                {
+                    b.HasOne("TravelAssistant.Data.Entities.TripPlan", "TripPlan")
+                        .WithMany("BudgetItems")
+                        .HasForeignKey("TripPlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_budget_items_trip_plans_trip_plan_id");
+
+                    b.Navigation("TripPlan");
+                });
+
             modelBuilder.Entity("TravelAssistant.Data.Entities.PackingListItem", b =>
                 {
                     b.HasOne("TravelAssistant.Data.Entities.TripPlan", "TripPlan")
@@ -728,6 +852,18 @@ namespace TravelAssistant.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("TravelAssistant.Data.Entities.VisitedPlace", b =>
+                {
+                    b.HasOne("TravelAssistant.Data.Entities.User", "User")
+                        .WithMany("VisitedPlaces")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_visited_places_users_user_id");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("TravelAssistant.Data.Entities.TripDay", b =>
                 {
                     b.Navigation("Items");
@@ -735,6 +871,8 @@ namespace TravelAssistant.Data.Migrations
 
             modelBuilder.Entity("TravelAssistant.Data.Entities.TripPlan", b =>
                 {
+                    b.Navigation("BudgetItems");
+
                     b.Navigation("Days");
 
                     b.Navigation("PackingItems");
@@ -750,6 +888,8 @@ namespace TravelAssistant.Data.Migrations
                     b.Navigation("TripPlans");
 
                     b.Navigation("TripRequests");
+
+                    b.Navigation("VisitedPlaces");
                 });
 #pragma warning restore 612, 618
         }

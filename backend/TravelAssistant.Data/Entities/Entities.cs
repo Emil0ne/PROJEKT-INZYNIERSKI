@@ -1,3 +1,5 @@
+using TravelAssistant.Data.Entities;
+
 namespace TravelAssistant.Data.Entities;
 
 /// <summary>Encja z kolumną updated_at aktualizowaną automatycznie przy SaveChanges.</summary>
@@ -18,6 +20,7 @@ public class User : IHasUpdatedAt
 
     public ICollection<TripRequest> TripRequests { get; set; } = new List<TripRequest>();
     public ICollection<TripPlan> TripPlans { get; set; } = new List<TripPlan>();
+    public ICollection<VisitedPlace> VisitedPlaces { get; set; } = new List<VisitedPlace>();
 }
 
 /// <summary>Parametry wpisane w kreatorze AI (tabela trip_requests).</summary>
@@ -80,6 +83,7 @@ public class TripPlan : IHasUpdatedAt
     public TripRequest? TripRequest { get; set; }
     public ICollection<TripDay> Days { get; set; } = new List<TripDay>();
     public ICollection<PackingListItem> PackingItems { get; set; } = new List<PackingListItem>();
+    public ICollection<BudgetItem> BudgetItems { get; set; } = new List<BudgetItem>();
 }
 
 /// <summary>Dzień podróży (tabela trip_days). Title = customTitle we froncie.</summary>
@@ -131,4 +135,34 @@ public class PackingListItem
     public int OrderIndex { get; set; }
 
     public TripPlan TripPlan { get; set; } = null!;
+}
+
+/// <summary>Koszt stały / wydatek ręczny w budżecie podróży (tabela budget_items).</summary>
+public class BudgetItem
+{
+    public Guid Id { get; set; }
+    public Guid TripPlanId { get; set; }
+    public string Title { get; set; } = null!;
+    public string Category { get; set; } = "Inne";
+    public decimal Cost { get; set; }
+    public string Currency { get; set; } = "PLN";
+    public int OrderIndex { get; set; }
+
+    public TripPlan TripPlan { get; set; } = null!;
+}
+
+/// <summary>Odwiedzone miejsce zapisane przez użytkownika (tabela visited_places).</summary>
+public class VisitedPlace
+{
+    public Guid Id { get; set; }
+    public Guid UserId { get; set; }
+    public string Name { get; set; } = null!;
+    public string? DisplayName { get; set; }
+    public double Lat { get; set; }
+    public double Lng { get; set; }
+    /// <summary>Kolor pinezki w formacie HEX, np. #10b981.</summary>
+    public string? Color { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public User User { get; set; } = null!;
 }

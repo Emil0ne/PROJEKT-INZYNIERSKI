@@ -15,6 +15,8 @@ public class AppDbContext : DbContext
     public DbSet<TripDay> TripDays => Set<TripDay>();
     public DbSet<TripItem> TripItems => Set<TripItem>();
     public DbSet<PackingListItem> PackingListItems => Set<PackingListItem>();
+    public DbSet<BudgetItem> BudgetItems => Set<BudgetItem>();
+    public DbSet<VisitedPlace> VisitedPlaces => Set<VisitedPlace>();
 
     /// <summary>Wspólna konfiguracja providera (runtime + narzędzie dotnet ef).</summary>
     public static void Configure(DbContextOptionsBuilder options, string connectionString) =>
@@ -163,6 +165,50 @@ public class AppDbContext : DbContext
             e.HasOne(x => x.TripPlan)
                 .WithMany(p => p.PackingItems)
                 .HasForeignKey(x => x.TripPlanId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ---------------- budget_items ----------------
+        b.Entity<BudgetItem>(e =>
+        {
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("chk_budget_items_cost", "cost >= 0");
+            });
+
+            e.Property(x => x.Id).HasDefaultValueSql("uuid_generate_v4()");
+            e.Property(x => x.Title).HasMaxLength(255);
+            e.Property(x => x.Category).HasMaxLength(100).HasDefaultValue("Inne");
+            e.Property(x => x.Cost).HasPrecision(12, 2);
+            e.Property(x => x.Currency).HasColumnType("character(3)").HasDefaultValue("PLN");
+
+            e.HasIndex(x => new { x.TripPlanId, x.OrderIndex });
+
+            e.HasOne(x => x.TripPlan)
+                .WithMany(p => p.BudgetItems)
+                .HasForeignKey(x => x.TripPlanId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ---------------- visited_places ----------------
+        b.Entity<VisitedPlace>(e =>
+        {
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("chk_visited_places_lat", "lat BETWEEN -90 AND 90");
+                t.HasCheckConstraint("chk_visited_places_lng", "lng BETWEEN -180 AND 180");
+                t.HasCheckConstraint("chk_visited_places_color", "color IS NULL OR color ~ '^#[0-9A-Fa-f]{6}$'");
+            });
+
+            e.Property(x => x.Id).HasDefaultValueSql("uuid_generate_v4()");
+            e.Property(x => x.Name).HasMaxLength(255);
+            e.Property(x => x.DisplayName).HasMaxLength(500);
+            e.Property(x => x.Color).HasMaxLength(7);
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            e.HasOne(x => x.User)
+                .WithMany(u => u.VisitedPlaces)
+                .HasForeignKey(x => x.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
