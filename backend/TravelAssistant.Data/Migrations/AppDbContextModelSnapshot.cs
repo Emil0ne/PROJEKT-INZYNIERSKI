@@ -23,6 +23,132 @@ namespace TravelAssistant.Data.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "uuid-ossp");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("TravelAssistant.Data.Entities.BudgetItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("uuid_generate_v4()");
+
+                    b.Property<string>("BookingRef")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("booking_ref");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("Inne")
+                        .HasColumnName("category");
+
+                    b.Property<DateOnly?>("CheckIn")
+                        .HasColumnType("date")
+                        .HasColumnName("check_in");
+
+                    b.Property<DateOnly?>("CheckOut")
+                        .HasColumnType("date")
+                        .HasColumnName("check_out");
+
+                    b.Property<decimal>("Cost")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("cost");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("character(3)")
+                        .HasDefaultValue("PLN")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("FromAirport")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("from_airport");
+
+                    b.Property<int>("OrderIndex")
+                        .HasColumnType("integer")
+                        .HasColumnName("order_index");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("title");
+
+                    b.Property<string>("ToAirport")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("to_airport");
+
+                    b.Property<Guid>("TripPlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trip_plan_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_budget_items");
+
+                    b.HasIndex("TripPlanId", "OrderIndex")
+                        .HasDatabaseName("ix_budget_items_trip_plan_id_order_index");
+
+                    b.ToTable("budget_items", null, t =>
+                        {
+                            t.HasCheckConstraint("chk_budget_items_category", "category IN ('Loty', 'Hotel', 'Wynajem auta', 'Ubezpieczenie', 'Transport', 'Jedzenie', 'Atrakcje', 'Inne')");
+
+                            t.HasCheckConstraint("chk_budget_items_cost", "cost >= 0");
+
+                            t.HasCheckConstraint("chk_budget_items_stay", "check_out IS NULL OR check_in IS NULL OR check_out >= check_in");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("c0000000-0000-0000-0000-000000000001"),
+                            Category = "Loty",
+                            Cost = 780m,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 18, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Currency = "PLN",
+                            FromAirport = "KRK",
+                            OrderIndex = 0,
+                            Title = "Lot KRK → CTA (Ryanair)",
+                            ToAirport = "CTA",
+                            TripPlanId = new Guid("33333333-3333-3333-3333-333333333333")
+                        },
+                        new
+                        {
+                            Id = new Guid("c0000000-0000-0000-0000-000000000002"),
+                            Category = "Hotel",
+                            CheckIn = new DateOnly(2027, 5, 25),
+                            CheckOut = new DateOnly(2027, 5, 27),
+                            Cost = 920m,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 18, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Currency = "PLN",
+                            OrderIndex = 1,
+                            Title = "Hotel w Katanii (2 noce)",
+                            TripPlanId = new Guid("33333333-3333-3333-3333-333333333333")
+                        },
+                        new
+                        {
+                            Id = new Guid("c0000000-0000-0000-0000-000000000003"),
+                            Category = "Ubezpieczenie",
+                            Cost = 60m,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 18, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Currency = "PLN",
+                            OrderIndex = 2,
+                            Title = "Ubezpieczenie podróżne",
+                            TripPlanId = new Guid("33333333-3333-3333-3333-333333333333")
+                        });
+                });
+
             modelBuilder.Entity("TravelAssistant.Data.Entities.PackingListItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -381,6 +507,10 @@ namespace TravelAssistant.Data.Migrations
                         .HasColumnType("date")
                         .HasColumnName("end_date");
 
+                    b.Property<int?>("GenerationMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("generation_ms");
+
                     b.Property<string>("ImageUrl")
                         .HasColumnType("text")
                         .HasColumnName("image_url");
@@ -393,10 +523,19 @@ namespace TravelAssistant.Data.Migrations
                         .HasColumnType("double precision")
                         .HasColumnName("lng");
 
+                    b.Property<string>("LocalInfo")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("local_info");
+
                     b.Property<string>("Location")
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)")
                         .HasColumnName("location");
+
+                    b.Property<string>("Model")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("model");
 
                     b.Property<string>("RawLlmResponse")
                         .HasColumnType("jsonb")
@@ -661,6 +800,129 @@ namespace TravelAssistant.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TravelAssistant.Data.Entities.VisitedPlace", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("uuid_generate_v4()");
+
+                    b.Property<string>("Color")
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)")
+                        .HasColumnName("color");
+
+                    b.Property<string>("CountryCode")
+                        .HasColumnType("character(2)")
+                        .HasColumnName("country_code");
+
+                    b.Property<string>("DisplayName")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("display_name");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("city")
+                        .HasColumnName("kind");
+
+                    b.Property<double>("Lat")
+                        .HasColumnType("double precision")
+                        .HasColumnName("lat");
+
+                    b.Property<double>("Lng")
+                        .HasColumnType("double precision")
+                        .HasColumnName("lng");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset>("VisitedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("visited_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.HasKey("Id")
+                        .HasName("pk_visited_places");
+
+                    b.HasIndex("UserId", "Lat", "Lng")
+                        .IsUnique()
+                        .HasDatabaseName("uq_visited_places_user_point");
+
+                    b.ToTable("visited_places", null, t =>
+                        {
+                            t.HasCheckConstraint("chk_visited_places_color", "color IS NULL OR color ~ '^#[0-9A-Fa-f]{6}$'");
+
+                            t.HasCheckConstraint("chk_visited_places_kind", "kind IN ('city', 'region', 'country', 'other')");
+
+                            t.HasCheckConstraint("chk_visited_places_lat", "lat BETWEEN -90 AND 90");
+
+                            t.HasCheckConstraint("chk_visited_places_lng", "lng BETWEEN -180 AND 180");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("e0000000-0000-0000-0000-000000000001"),
+                            CountryCode = "PL",
+                            DisplayName = "Kraków, Polska",
+                            Kind = "city",
+                            Lat = 50.064700000000002,
+                            Lng = 19.945,
+                            Name = "Kraków",
+                            UserId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            VisitedAt = new DateTimeOffset(new DateTime(2026, 11, 18, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("e0000000-0000-0000-0000-000000000002"),
+                            CountryCode = "IT",
+                            DisplayName = "Rzym, Włochy",
+                            Kind = "city",
+                            Lat = 41.902799999999999,
+                            Lng = 12.4964,
+                            Name = "Rzym",
+                            UserId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            VisitedAt = new DateTimeOffset(new DateTime(2026, 11, 18, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("e0000000-0000-0000-0000-000000000003"),
+                            CountryCode = "ES",
+                            DisplayName = "Barcelona, Hiszpania",
+                            Kind = "city",
+                            Lat = 41.3874,
+                            Lng = 2.1686000000000001,
+                            Name = "Barcelona",
+                            UserId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            VisitedAt = new DateTimeOffset(new DateTime(2026, 11, 18, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        });
+                });
+
+            modelBuilder.Entity("TravelAssistant.Data.Entities.BudgetItem", b =>
+                {
+                    b.HasOne("TravelAssistant.Data.Entities.TripPlan", "TripPlan")
+                        .WithMany("BudgetItems")
+                        .HasForeignKey("TripPlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_budget_items_trip_plans_trip_plan_id");
+
+                    b.Navigation("TripPlan");
+                });
+
             modelBuilder.Entity("TravelAssistant.Data.Entities.PackingListItem", b =>
                 {
                     b.HasOne("TravelAssistant.Data.Entities.TripPlan", "TripPlan")
@@ -728,6 +990,18 @@ namespace TravelAssistant.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("TravelAssistant.Data.Entities.VisitedPlace", b =>
+                {
+                    b.HasOne("TravelAssistant.Data.Entities.User", "User")
+                        .WithMany("VisitedPlaces")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_visited_places_users_user_id");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("TravelAssistant.Data.Entities.TripDay", b =>
                 {
                     b.Navigation("Items");
@@ -735,6 +1009,8 @@ namespace TravelAssistant.Data.Migrations
 
             modelBuilder.Entity("TravelAssistant.Data.Entities.TripPlan", b =>
                 {
+                    b.Navigation("BudgetItems");
+
                     b.Navigation("Days");
 
                     b.Navigation("PackingItems");
@@ -750,6 +1026,8 @@ namespace TravelAssistant.Data.Migrations
                     b.Navigation("TripPlans");
 
                     b.Navigation("TripRequests");
+
+                    b.Navigation("VisitedPlaces");
                 });
 #pragma warning restore 612, 618
         }

@@ -107,6 +107,33 @@ internal static class SeedData
             new PackingListItem { Id = Guid.Parse("b0000000-0000-0000-0000-000000000001"), TripPlanId = SicilyTripId, Category = "Inne", ItemName = "Paszport / Dowód osobisty", IsPacked = false, OrderIndex = 0 },
             new PackingListItem { Id = Guid.Parse("b0000000-0000-0000-0000-000000000002"), TripPlanId = SicilyTripId, Category = "Inne", ItemName = "Ładowarka do telefonu", IsPacked = true, OrderIndex = 1 },
             new PackingListItem { Id = Guid.Parse("b0000000-0000-0000-0000-000000000003"), TripPlanId = SicilyTripId, Category = "Inne", ItemName = "Buty trekkingowe na Etnę", IsPacked = false, OrderIndex = 2 });
+
+        // Koszty stałe (widoki Budżet / Loty i nocleg)
+        b.Entity<BudgetItem>().HasData(
+            new BudgetItem
+            {
+                Id = Guid.Parse("c0000000-0000-0000-0000-000000000001"), TripPlanId = SicilyTripId,
+                Title = "Lot KRK → CTA (Ryanair)", Category = "Loty", Cost = 780m, Currency = "PLN",
+                FromAirport = "KRK", ToAirport = "CTA", OrderIndex = 0, CreatedAt = SeededAt,
+            },
+            new BudgetItem
+            {
+                Id = Guid.Parse("c0000000-0000-0000-0000-000000000002"), TripPlanId = SicilyTripId,
+                Title = "Hotel w Katanii (2 noce)", Category = "Hotel", Cost = 920m, Currency = "PLN",
+                CheckIn = new DateOnly(2027, 5, 25), CheckOut = new DateOnly(2027, 5, 27), OrderIndex = 1, CreatedAt = SeededAt,
+            },
+            new BudgetItem
+            {
+                Id = Guid.Parse("c0000000-0000-0000-0000-000000000003"), TripPlanId = SicilyTripId,
+                Title = "Ubezpieczenie podróżne", Category = "Ubezpieczenie", Cost = 60m, Currency = "PLN",
+                OrderIndex = 2, CreatedAt = SeededAt,
+            });
+
+        // Odwiedzone miejsca (mapa w Dashboardzie)
+        b.Entity<VisitedPlace>().HasData(
+            new VisitedPlace { Id = Guid.Parse("e0000000-0000-0000-0000-000000000001"), UserId = DemoUserId, Name = "Kraków", DisplayName = "Kraków, Polska", CountryCode = "PL", Kind = "city", Lat = 50.0647, Lng = 19.9450, VisitedAt = SeededAt },
+            new VisitedPlace { Id = Guid.Parse("e0000000-0000-0000-0000-000000000002"), UserId = DemoUserId, Name = "Rzym", DisplayName = "Rzym, Włochy", CountryCode = "IT", Kind = "city", Lat = 41.9028, Lng = 12.4964, VisitedAt = SeededAt },
+            new VisitedPlace { Id = Guid.Parse("e0000000-0000-0000-0000-000000000003"), UserId = DemoUserId, Name = "Barcelona", DisplayName = "Barcelona, Hiszpania", CountryCode = "ES", Kind = "city", Lat = 41.3874, Lng = 2.1686, VisitedAt = SeededAt });
     }
 
     private static TripItem Item(int n, Guid dayId, string type, string title, decimal cost,

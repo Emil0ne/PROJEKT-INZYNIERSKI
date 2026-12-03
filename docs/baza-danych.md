@@ -13,6 +13,8 @@ erDiagram
     trip_plans ||--o{ trip_days : "dzieli się na"
     trip_days ||--o{ trip_items : "zawiera"
     trip_plans ||--o{ packing_list_items : "ma listę"
+    trip_plans ||--o{ budget_items : "ma koszty"
+    users ||--o{ visited_places : "odwiedził"
 
     users {
         uuid id PK
@@ -52,6 +54,9 @@ erDiagram
         char currency
         numeric total_estimated_cost
         jsonb raw_llm_response "surowa odpowiedź AI"
+        jsonb local_info "kultura, prawo, koszty"
+        varchar model "np. gpt-4o-mini"
+        int generation_ms
     }
 
     trip_days {
@@ -73,6 +78,32 @@ erDiagram
         numeric latitude
         numeric longitude
         int order_index
+    }
+
+    budget_items {
+        uuid id PK
+        uuid trip_plan_id FK
+        varchar title
+        varchar category "Loty | Hotel | ... | Inne"
+        numeric cost
+        char currency
+        varchar from_airport
+        varchar to_airport
+        date check_in
+        date check_out
+        int order_index
+    }
+
+    visited_places {
+        uuid id PK
+        uuid user_id FK
+        varchar name
+        varchar display_name
+        char country_code
+        varchar kind "city | region | country | other"
+        float lat "UNIQUE z user_id, lng"
+        float lng
+        varchar color
     }
 
     packing_list_items {
@@ -98,6 +129,28 @@ erDiagram
 | **`order_index` bez UNIQUE** | Przy przeciąganiu punktów kolejność jest chwilowo przeliczana – UNIQUE blokowałby zapis. |
 | **Ograniczenia CHECK w bazie** | Baza sama odrzuca błędne dane (zły typ punktu, kolor, współrzędne, daty), niezależnie od aplikacji. |
 
+## Procedury zapisu i odczytu
+
+Warstwa dostępu do danych jest w `backend/TravelAssistant.Data/Repositories` – metody odpowiadają 1:1 endpointom,
+których oczekuje frontend (`frontend/src/services/tripsApi.ts`, `authApi.ts`):
+
+| Repozytorium | Metody | Endpointy |
+|---|---|---|
+| `ITripRepository` | `GetTripsAsync`, `GetTripAsync`, `CreateTripAsync`, `UpdateTripAsync`, `DeleteTripAsync` | `GET/POST /api/trips`, `GET/PUT/DELETE /api/trips/{id}` |
+| | `SaveDaysAsync` – cały harmonogram w jednej transakcji | `PUT /api/trips/{id}/days` |
+| | `GetBudgetAsync`, `SaveBudgetAsync` | `GET/PUT /api/trips/{id}/budget` |
+| | `GetPackingAsync`, `SavePackingAsync` | `GET/PUT /api/trips/{id}/packing` |
+| | `SaveGeneratedPlanAsync` – plan AI + zapytanie + surowa odpowiedź, jedna transakcja | `POST /api/trips/generate` |
+| `IVisitedPlaceRepository` | `GetAllAsync`, `AddAsync` (bez duplikatów), `DeleteAsync` | `GET/POST/DELETE /api/visited-places` |
+| `IUserRepository` | `GetCredentialsByEmailAsync`, `GetByIdAsync`, `CreateAsync` | `POST /api/auth/login`, `/register` |
+
+Zasady:
+- **Izolacja danych** – każda metoda przyjmuje `userId` (z tokenu JWT) i widzi wyłącznie dane tego użytkownika.
+- **Wynik `null` / `false`** = nie znaleziono → API zwraca `404`.
+- **`DataValidationException`** (złe dane, np. typ punktu, kolor, współrzędne) → `400`; **`DataConflictException`** (zajęty e-mail) → `409`.
+- **Zapis całości** harmonogramu, budżetu i listy rzeczy w transakcji – przy błędzie dane zostają bez zmian.
+- Modele w `Contracts/` mają nazwy pól jak typy frontu – kontroler może je zwracać bez mapowania.
+
 ## Uruchomienie i test
 
 ```bash
@@ -108,4 +161,7 @@ dotnet ef database update --project backend/TravelAssistant.Data
 
 # test bazy – 17 sprawdzeń, wynik w tabelce, dane po teście bez zmian
 docker exec -i travel_assistant_db psql -U dev_user -d travel_assistant < tests/db/test_bazy.sql
+
+# testy integracyjne procedur zapisu i odczytu (xUnit, osobna baza travel_assistant_tests)
+dotnet test backend/TravelAssistant.Data.Tests
 ```
