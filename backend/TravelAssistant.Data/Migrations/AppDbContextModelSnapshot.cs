@@ -108,44 +108,64 @@ namespace TravelAssistant.Data.Migrations
 
                             t.HasCheckConstraint("chk_budget_items_stay", "check_out IS NULL OR check_in IS NULL OR check_out >= check_in");
                         });
+                });
 
-                    b.HasData(
-                        new
+            modelBuilder.Entity("TravelAssistant.Data.Entities.CountryInfo", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasColumnType("character(2)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("Capital")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("capital");
+
+                    b.Property<string>("Currencies")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("currencies");
+
+                    b.Property<string>("DrivingSide")
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)")
+                        .HasColumnName("driving_side");
+
+                    b.Property<DateTimeOffset>("FetchedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fetched_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<string>("FlagUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("flag_url");
+
+                    b.Property<string[]>("Languages")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("languages");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("name");
+
+                    b.Property<string[]>("Timezones")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("timezones");
+
+                    b.HasKey("Code")
+                        .HasName("pk_country_info");
+
+                    b.ToTable("country_info", null, t =>
                         {
-                            Id = new Guid("c0000000-0000-0000-0000-000000000001"),
-                            Category = "Loty",
-                            Cost = 780m,
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 18, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Currency = "PLN",
-                            FromAirport = "KRK",
-                            OrderIndex = 0,
-                            Title = "Lot KRK → CTA (Ryanair)",
-                            ToAirport = "CTA",
-                            TripPlanId = new Guid("33333333-3333-3333-3333-333333333333")
-                        },
-                        new
-                        {
-                            Id = new Guid("c0000000-0000-0000-0000-000000000002"),
-                            Category = "Hotel",
-                            CheckIn = new DateOnly(2027, 5, 25),
-                            CheckOut = new DateOnly(2027, 5, 27),
-                            Cost = 920m,
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 18, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Currency = "PLN",
-                            OrderIndex = 1,
-                            Title = "Hotel w Katanii (2 noce)",
-                            TripPlanId = new Guid("33333333-3333-3333-3333-333333333333")
-                        },
-                        new
-                        {
-                            Id = new Guid("c0000000-0000-0000-0000-000000000003"),
-                            Category = "Ubezpieczenie",
-                            Cost = 60m,
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 18, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Currency = "PLN",
-                            OrderIndex = 2,
-                            Title = "Ubezpieczenie podróżne",
-                            TripPlanId = new Guid("33333333-3333-3333-3333-333333333333")
+                            t.HasCheckConstraint("chk_country_info_code", "code ~ '^[A-Z]{2}$'");
+
+                            t.HasCheckConstraint("chk_country_info_driving_side", "driving_side IS NULL OR driving_side IN ('left', 'right')");
                         });
                 });
 
@@ -190,35 +210,6 @@ namespace TravelAssistant.Data.Migrations
                         .HasDatabaseName("ix_packing_list_items_trip_plan_id_order_index");
 
                     b.ToTable("packing_list_items", (string)null);
-
-                    b.HasData(
-                        new
-                        {
-                            Id = new Guid("b0000000-0000-0000-0000-000000000001"),
-                            Category = "Inne",
-                            IsPacked = false,
-                            ItemName = "Paszport / Dowód osobisty",
-                            OrderIndex = 0,
-                            TripPlanId = new Guid("33333333-3333-3333-3333-333333333333")
-                        },
-                        new
-                        {
-                            Id = new Guid("b0000000-0000-0000-0000-000000000002"),
-                            Category = "Inne",
-                            IsPacked = true,
-                            ItemName = "Ładowarka do telefonu",
-                            OrderIndex = 1,
-                            TripPlanId = new Guid("33333333-3333-3333-3333-333333333333")
-                        },
-                        new
-                        {
-                            Id = new Guid("b0000000-0000-0000-0000-000000000003"),
-                            Category = "Inne",
-                            IsPacked = false,
-                            ItemName = "Buty trekkingowe na Etnę",
-                            OrderIndex = 2,
-                            TripPlanId = new Guid("33333333-3333-3333-3333-333333333333")
-                        });
                 });
 
             modelBuilder.Entity("TravelAssistant.Data.Entities.TripDay", b =>
@@ -267,35 +258,6 @@ namespace TravelAssistant.Data.Migrations
                             t.HasCheckConstraint("chk_trip_days_color", "color IS NULL OR color ~ '^#[0-9A-Fa-f]{6}$'");
 
                             t.HasCheckConstraint("chk_trip_days_number", "day_number >= 1");
-                        });
-
-                    b.HasData(
-                        new
-                        {
-                            Id = new Guid("d0000000-0000-0000-0000-000000000001"),
-                            Color = "#10b981",
-                            Date = new DateOnly(2027, 5, 25),
-                            DayNumber = 1,
-                            Title = "Przylot i Katania",
-                            TripPlanId = new Guid("33333333-3333-3333-3333-333333333333")
-                        },
-                        new
-                        {
-                            Id = new Guid("d0000000-0000-0000-0000-000000000002"),
-                            Color = "#2563eb",
-                            Date = new DateOnly(2027, 5, 26),
-                            DayNumber = 2,
-                            Title = "Taormina",
-                            TripPlanId = new Guid("33333333-3333-3333-3333-333333333333")
-                        },
-                        new
-                        {
-                            Id = new Guid("d0000000-0000-0000-0000-000000000003"),
-                            Color = "#f59e0b",
-                            Date = new DateOnly(2027, 5, 27),
-                            DayNumber = 3,
-                            Title = "Etna",
-                            TripPlanId = new Guid("33333333-3333-3333-3333-333333333333")
                         });
                 });
 
@@ -376,99 +338,6 @@ namespace TravelAssistant.Data.Migrations
                             t.HasCheckConstraint("chk_trip_items_lng", "longitude BETWEEN -180 AND 180");
 
                             t.HasCheckConstraint("chk_trip_items_type", "type IN ('activity', 'transport')");
-                        });
-
-                    b.HasData(
-                        new
-                        {
-                            Id = new Guid("a0000000-0000-0000-0000-000000000001"),
-                            EstimatedCost = 800m,
-                            Latitude = 37.469800m,
-                            LocationName = "Lotnisko Catania-Fontanarossa",
-                            Longitude = 15.065900m,
-                            OrderIndex = 0,
-                            StartTime = new TimeOnly(10, 0, 0),
-                            Title = "Przylot i odbiór Fiata Pandy",
-                            TripDayId = new Guid("d0000000-0000-0000-0000-000000000001"),
-                            Type = "transport"
-                        },
-                        new
-                        {
-                            Id = new Guid("a0000000-0000-0000-0000-000000000002"),
-                            EstimatedCost = 0m,
-                            Latitude = 37.501600m,
-                            LocationName = "Katania",
-                            Longitude = 15.085300m,
-                            OrderIndex = 1,
-                            StartTime = new TimeOnly(13, 0, 0),
-                            Title = "Targ rybny La Pescheria",
-                            TripDayId = new Guid("d0000000-0000-0000-0000-000000000001"),
-                            Type = "activity"
-                        },
-                        new
-                        {
-                            Id = new Guid("a0000000-0000-0000-0000-000000000003"),
-                            EstimatedCost = 120m,
-                            Latitude = 37.505500m,
-                            LocationName = "Via Etnea, Katania",
-                            Longitude = 15.087000m,
-                            OrderIndex = 2,
-                            StartTime = new TimeOnly(19, 30, 0),
-                            Title = "Kolacja – arancini i granita",
-                            TripDayId = new Guid("d0000000-0000-0000-0000-000000000001"),
-                            Type = "activity"
-                        },
-                        new
-                        {
-                            Id = new Guid("a0000000-0000-0000-0000-000000000004"),
-                            EstimatedCost = 60m,
-                            Latitude = 37.852300m,
-                            LocationName = "Taormina",
-                            Longitude = 15.292200m,
-                            OrderIndex = 0,
-                            StartTime = new TimeOnly(9, 30, 0),
-                            Title = "Teatr Antyczny w Taorminie",
-                            TripDayId = new Guid("d0000000-0000-0000-0000-000000000002"),
-                            Type = "activity"
-                        },
-                        new
-                        {
-                            Id = new Guid("a0000000-0000-0000-0000-000000000005"),
-                            EstimatedCost = 30m,
-                            Latitude = 37.850200m,
-                            LocationName = "Taormina",
-                            Longitude = 15.300600m,
-                            OrderIndex = 1,
-                            StartTime = new TimeOnly(13, 0, 0),
-                            Title = "Isola Bella – plaża",
-                            TripDayId = new Guid("d0000000-0000-0000-0000-000000000002"),
-                            Type = "activity"
-                        },
-                        new
-                        {
-                            Id = new Guid("a0000000-0000-0000-0000-000000000006"),
-                            EstimatedCost = 80m,
-                            Latitude = 37.700600m,
-                            LocationName = "Etna",
-                            Longitude = 14.999000m,
-                            OrderIndex = 0,
-                            StartTime = new TimeOnly(8, 30, 0),
-                            Title = "Dojazd na Etnę (Rifugio Sapienza)",
-                            TripDayId = new Guid("d0000000-0000-0000-0000-000000000003"),
-                            Type = "transport"
-                        },
-                        new
-                        {
-                            Id = new Guid("a0000000-0000-0000-0000-000000000007"),
-                            EstimatedCost = 400m,
-                            Latitude = 37.700000m,
-                            LocationName = "Etna",
-                            Longitude = 14.998000m,
-                            OrderIndex = 1,
-                            StartTime = new TimeOnly(10, 0, 0),
-                            Title = "Kolejka i kratery Silvestri",
-                            TripDayId = new Guid("d0000000-0000-0000-0000-000000000003"),
-                            Type = "activity"
                         });
                 });
 
@@ -595,47 +464,6 @@ namespace TravelAssistant.Data.Migrations
 
                             t.HasCheckConstraint("chk_trip_plans_lng", "lng IS NULL OR lng BETWEEN -180 AND 180");
                         });
-
-                    b.HasData(
-                        new
-                        {
-                            Id = new Guid("33333333-3333-3333-3333-333333333333"),
-                            Budget = 4500m,
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 18, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Currency = "PLN",
-                            Destination = "Sycylia",
-                            EndDate = new DateOnly(2027, 5, 27),
-                            ImageUrl = "https://commons.wikimedia.org/wiki/Special:FilePath/Taormina_Teatro_Greco.jpg?width=800",
-                            Lat = 37.599899999999998,
-                            Lng = 14.0154,
-                            Location = "Sycylia, Włochy",
-                            StartDate = new DateOnly(2027, 5, 25),
-                            Summary = "Trzy dni na wschodzie Sycylii: Katania, Taormina i Etna.",
-                            Title = "Włoskie Wakacje",
-                            TotalEstimatedCost = 1490m,
-                            TripRequestId = new Guid("22222222-2222-2222-2222-222222222222"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 18, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            UserId = new Guid("11111111-1111-1111-1111-111111111111"),
-                            Zoom = 8
-                        },
-                        new
-                        {
-                            Id = new Guid("44444444-4444-4444-4444-444444444444"),
-                            Budget = 3000m,
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 18, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Currency = "PLN",
-                            EndDate = new DateOnly(2027, 4, 12),
-                            ImageUrl = "https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?auto=format&fit=crop&w=800&q=80",
-                            Lat = 51.507399999999997,
-                            Lng = -0.1278,
-                            Location = "Londyn, UK",
-                            StartDate = new DateOnly(2027, 4, 10),
-                            Title = "Mecz Chelsea",
-                            TotalEstimatedCost = 0m,
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 18, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            UserId = new Guid("11111111-1111-1111-1111-111111111111"),
-                            Zoom = 11
-                        });
                 });
 
             modelBuilder.Entity("TravelAssistant.Data.Entities.TripRequest", b =>
@@ -724,22 +552,6 @@ namespace TravelAssistant.Data.Migrations
                             t.HasCheckConstraint("chk_trip_requests_interests", "interests <@ ARRAY['monuments', 'food', 'nature', 'museums', 'nightlife']::TEXT[]");
 
                             t.HasCheckConstraint("chk_trip_requests_pace", "pace IS NULL OR pace IN ('relaxed', 'balanced', 'intensive')");
-                        });
-
-                    b.HasData(
-                        new
-                        {
-                            Id = new Guid("22222222-2222-2222-2222-222222222222"),
-                            Budget = 4500m,
-                            Companion = "We dwoje",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 18, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Currency = "PLN",
-                            EndDate = new DateOnly(2027, 5, 27),
-                            Interests = new[] { "monuments", "food", "nature" },
-                            Notes = "Chcemy wynająć auto",
-                            Pace = "balanced",
-                            StartDate = new DateOnly(2027, 5, 25),
-                            UserId = new Guid("11111111-1111-1111-1111-111111111111")
                         });
                 });
 
@@ -870,44 +682,6 @@ namespace TravelAssistant.Data.Migrations
                             t.HasCheckConstraint("chk_visited_places_lat", "lat BETWEEN -90 AND 90");
 
                             t.HasCheckConstraint("chk_visited_places_lng", "lng BETWEEN -180 AND 180");
-                        });
-
-                    b.HasData(
-                        new
-                        {
-                            Id = new Guid("e0000000-0000-0000-0000-000000000001"),
-                            CountryCode = "PL",
-                            DisplayName = "Kraków, Polska",
-                            Kind = "city",
-                            Lat = 50.064700000000002,
-                            Lng = 19.945,
-                            Name = "Kraków",
-                            UserId = new Guid("11111111-1111-1111-1111-111111111111"),
-                            VisitedAt = new DateTimeOffset(new DateTime(2026, 11, 18, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("e0000000-0000-0000-0000-000000000002"),
-                            CountryCode = "IT",
-                            DisplayName = "Rzym, Włochy",
-                            Kind = "city",
-                            Lat = 41.902799999999999,
-                            Lng = 12.4964,
-                            Name = "Rzym",
-                            UserId = new Guid("11111111-1111-1111-1111-111111111111"),
-                            VisitedAt = new DateTimeOffset(new DateTime(2026, 11, 18, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("e0000000-0000-0000-0000-000000000003"),
-                            CountryCode = "ES",
-                            DisplayName = "Barcelona, Hiszpania",
-                            Kind = "city",
-                            Lat = 41.3874,
-                            Lng = 2.1686000000000001,
-                            Name = "Barcelona",
-                            UserId = new Guid("11111111-1111-1111-1111-111111111111"),
-                            VisitedAt = new DateTimeOffset(new DateTime(2026, 11, 18, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         });
                 });
 

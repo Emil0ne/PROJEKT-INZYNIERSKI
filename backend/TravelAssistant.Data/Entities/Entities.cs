@@ -185,3 +185,24 @@ public class VisitedPlace
 
     public User User { get; set; } = null!;
 }
+
+/// <summary>
+/// Bufor danych o kraju z REST Countries (tabela country_info) – każdy kraj pobierany z zewnętrznego API raz,
+/// potem czytany z bazy (limit darmowego planu: 1000 zapytań/mies.). Widok „Informacje lokalne”.
+/// </summary>
+public class CountryInfo
+{
+    /// <summary>Kod ISO 3166-1 alfa-2, np. JP (klucz główny).</summary>
+    public string Code { get; set; } = null!;
+    public string Name { get; set; } = null!;
+    public string? FlagUrl { get; set; }
+    public string? Capital { get; set; }
+    public string[] Languages { get; set; } = Array.Empty<string>();
+    /// <summary>Lista walut [{ code, name }] w formacie JSON (kolumna jsonb).</summary>
+    public string Currencies { get; set; } = "[]";
+    /// <summary>left | right</summary>
+    public string? DrivingSide { get; set; }
+    public string[] Timezones { get; set; } = Array.Empty<string>();
+    /// <summary>Kiedy dane pobrano z REST Countries (do odświeżania po czasie).</summary>
+    public DateTimeOffset FetchedAt { get; set; }
+}

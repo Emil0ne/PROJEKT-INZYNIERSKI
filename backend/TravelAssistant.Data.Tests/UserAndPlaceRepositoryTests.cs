@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using TravelAssistant.Data.Contracts;
+using TravelAssistant.Data.Demo;
 
 namespace TravelAssistant.Data.Tests;
 
@@ -64,21 +65,37 @@ public class UserAndPlaceRepositoryTests
     }
 
     [Fact]
-    public async Task Dane_demo_z_migracji_sa_dostepne_przez_repozytoria()
+    public async Task Dane_demo_Emila_wstawiane_raz_z_datami_od_dzis()
     {
-        var demoUserId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        var demoUserId = DemoDataSeeder.DemoUserId;
         await using var db = _fx.CreateContext();
+        var seeder = _fx.Seeder(db);
 
-        var trips = await _fx.Trips(db).GetTripsAsync(demoUserId);
-        var sicily = await _fx.Trips(db).GetTripAsync(demoUserId, Guid.Parse("33333333-3333-3333-3333-333333333333"));
-        var budget = await _fx.Trips(db).GetBudgetAsync(demoUserId, Guid.Parse("33333333-3333-3333-3333-333333333333"));
-        var places = await _fx.Places(db).GetAllAsync(demoUserId);
+        Assert.Equal(3, await seeder.SeedAsync(reset: true));      // stan od zera
+        Assert.Equal(0, await seeder.SeedAsync());                  // drugi raz nic nie dubluje
 
-        Assert.Contains(trips, t => t.Title == "Włoskie Wakacje");
-        Assert.Equal(3, sicily!.Days.Count);
-        Assert.Equal(7, sicily.Days.Sum(d => d.Items.Count));
-        Assert.Equal(3, budget!.FixedExpenses.Count);
-        Assert.Equal(3, places.Count);
-        Assert.True(await db.Users.AnyAsync(u => u.Email == "demo@travel.local"));
+        await using var check = _fx.CreateContext();
+        var trips = await _fx.Trips(check).GetTripsAsync(demoUserId);
+        // "dziś" w testach = 15.06.2027: Barcelona trwa, Sycylia (05.2026) i Londyn (04.2027) już zakończone
+        Assert.Equal(new[] { "Zima w Barcelonie", "Włoskie Wakacje", "Mecz Chelsea" }, trips.Select(t => t.Title));
+
+        var barcelona = trips[0];
+        Assert.Equal(TripStatus.Ongoing, barcelona.Status);        // zawsze "w trakcie"
+        Assert.Equal(DatabaseFixture.Today.AddDays(-1), barcelona.StartDate);
+        Assert.Equal(DatabaseFixture.Today.AddDays(14), barcelona.EndDate);
+
+        var sicily = await _fx.Trips(check).GetTripAsync(demoUserId, Guid.Parse(trips[1].Id));
+        Assert.Equal(5, sicily!.Days.Count);
+        Assert.Equal(18, sicily.Days.Sum(d => d.Items.Count));
+        Assert.Equal(new DateOnly(2026, 5, 25), sicily.StartDate); // zakończona – daty bez przesunięcia
+
+        var fullBarcelona = await _fx.Trips(check).GetTripAsync(demoUserId, Guid.Parse(barcelona.Id));
+        Assert.Equal(16, fullBarcelona!.Days.Count);
+        Assert.Equal(barcelona.EndDate, fullBarcelona.Days[^1].Date); // dni przesunięte razem z podróżą
+
+        Assert.Equal(4, (await _fx.Trips(check).GetBudgetAsync(demoUserId, Guid.Parse(trips[1].Id)))!.FixedExpenses.Count);
+        Assert.Equal(4, (await _fx.Trips(check).GetPackingAsync(demoUserId, Guid.Parse(trips[1].Id)))!.Count);
+        Assert.Equal(new[] { "Londyn", "Wrocław" }, (await _fx.Places(check).GetAllAsync(demoUserId)).Select(p => p.Name).OrderBy(n => n));
+        Assert.True(await check.Users.AnyAsync(u => u.Email == "demo@travel.local"));
     }
 }

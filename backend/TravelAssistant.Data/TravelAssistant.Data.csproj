@@ -12,6 +12,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Dane demo Emila (3 podróże jak we froncie) – wbudowane w bibliotekę, czyta je DemoDataSeeder -->
+    <EmbeddedResource Include="Demo\dane_demo_podrozy.json" LogicalName="TravelAssistant.Data.Demo.dane_demo_podrozy.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.11" />
     <PackageReference Include="EFCore.NamingConventions" Version="8.0.3" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.11">

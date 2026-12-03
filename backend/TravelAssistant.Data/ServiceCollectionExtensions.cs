@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using TravelAssistant.Data.Demo;
 using TravelAssistant.Data.Repositories;
 
 namespace TravelAssistant.Data;
@@ -25,6 +26,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITripRepository, TripRepository>();
         services.AddScoped<IVisitedPlaceRepository, VisitedPlaceRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<ICountryCacheRepository, CountryCacheRepository>();
+        services.AddScoped<DemoDataSeeder>();
         return services;
     }
 }

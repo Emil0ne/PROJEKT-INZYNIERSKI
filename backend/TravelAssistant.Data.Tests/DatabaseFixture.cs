@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TravelAssistant.Data.Demo;
 using TravelAssistant.Data.Entities;
 using TravelAssistant.Data.Repositories;
 
@@ -30,6 +31,8 @@ public sealed class DatabaseFixture : IAsyncLifetime
     public TripRepository Trips(AppDbContext db) => new(db, new FixedTimeProvider(Today));
     public VisitedPlaceRepository Places(AppDbContext db) => new(db);
     public UserRepository Users(AppDbContext db) => new(db);
+    public CountryCacheRepository Countries(AppDbContext db, DateOnly? today = null) => new(db, new FixedTimeProvider(today ?? Today));
+    public DemoDataSeeder Seeder(AppDbContext db) => new(db, Trips(db), Places(db), new FixedTimeProvider(Today));
 
     /// <summary>Nowy użytkownik dla jednego testu.</summary>
     public async Task<Guid> CreateUserAsync()

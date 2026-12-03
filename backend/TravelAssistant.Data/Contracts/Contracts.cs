@@ -196,3 +196,27 @@ public sealed record GeneratedPlanInput
     /// <summary>Parametry kreatora – opcjonalne (zapisywane jako trip_requests).</summary>
     public TripRequestInput? Request { get; init; }
 }
+
+// ---------------------------------------------------------------------
+//  Informacje o kraju – GET /api/countries/{kod} (dane z REST Countries)
+// ---------------------------------------------------------------------
+
+public sealed record CurrencyDto
+{
+    public string Code { get; init; } = "";
+    public string Name { get; init; } = "";
+}
+
+/// <summary>Kształt odpowiedzi uzgodniony z Emilem (widok „Informacje lokalne”).</summary>
+public sealed record CountryInfoDto
+{
+    public string Code { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string? FlagUrl { get; init; }
+    public string? Capital { get; init; }
+    public IReadOnlyList<string> Languages { get; init; } = Array.Empty<string>();
+    public IReadOnlyList<CurrencyDto> Currencies { get; init; } = Array.Empty<CurrencyDto>();
+    /// <summary>left | right</summary>
+    public string? DrivingSide { get; init; }
+    public IReadOnlyList<string> Timezones { get; init; } = Array.Empty<string>();
+}

@@ -36,7 +36,7 @@ jobs:
   # Baza danych: czysty PostgreSQL 16 + migracje EF Core
   # ------------------------------------------------------------------
   database:
-    name: Baza danych (migracje EF Core)
+    name: Baza danych (migracje, dane demo, test SQL)
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -69,17 +69,14 @@ jobs:
       - name: Czy migracje są aktualne względem modelu?
         run: dotnet ef migrations has-pending-model-changes --project backend/TravelAssistant.Data
 
-      - name: Zastosuj migracje na czystej bazie
-        run: dotnet ef database update --project backend/TravelAssistant.Data
+      - name: Migracje i dane demo (TravelAssistant.DbTool)
+        run: dotnet run --project backend/TravelAssistant.DbTool
 
-      - name: Sprawdź tabele i dane demo
+      - name: Test bazy (tests/db/test_bazy.sql)
         run: |
-          psql -c "\dt"
-          TABLES=$(psql -tAc "select count(*) from information_schema.tables where table_schema='public' and table_name <> '__EFMigrationsHistory'")
-          TRIPS=$(psql -tAc "select count(*) from trip_plans")
-          echo "Tabele: $TABLES, podróże w seedzie: $TRIPS"
-          test "$TABLES" -ge 6
-          test "$TRIPS" -ge 1
+          psql -f tests/db/test_bazy.sql | tee wynik_testu.txt
+          if grep -q "❌" wynik_testu.txt; then echo "Test bazy: są błędy"; exit 1; fi
+          grep -q "testów zaliczonych" wynik_testu.txt
 
   # ------------------------------------------------------------------
   # Backend .NET 8

@@ -17,6 +17,7 @@ public class AppDbContext : DbContext
     public DbSet<PackingListItem> PackingListItems => Set<PackingListItem>();
     public DbSet<BudgetItem> BudgetItems => Set<BudgetItem>();
     public DbSet<VisitedPlace> VisitedPlaces => Set<VisitedPlace>();
+    public DbSet<CountryInfo> Countries => Set<CountryInfo>();
 
     /// <summary>Dozwolone kategorie kosztów (zgodne z BUDGET_CATEGORIES we froncie).</summary>
     public static readonly string[] BudgetCategories =
@@ -235,6 +236,25 @@ public class AppDbContext : DbContext
                 .WithMany(u => u.VisitedPlaces)
                 .HasForeignKey(x => x.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ---------------- country_info (bufor REST Countries) ----------------
+        b.Entity<CountryInfo>(e =>
+        {
+            e.ToTable("country_info", t =>
+            {
+                t.HasCheckConstraint("chk_country_info_code", "code ~ '^[A-Z]{2}$'");
+                t.HasCheckConstraint("chk_country_info_driving_side", "driving_side IS NULL OR driving_side IN ('left', 'right')");
+            });
+
+            e.HasKey(x => x.Code);
+            e.Property(x => x.Code).HasColumnType("character(2)");
+            e.Property(x => x.Name).HasMaxLength(255);
+            e.Property(x => x.FlagUrl).HasMaxLength(500);
+            e.Property(x => x.Capital).HasMaxLength(255);
+            e.Property(x => x.Currencies).HasColumnType("jsonb");
+            e.Property(x => x.DrivingSide).HasMaxLength(5);
+            e.Property(x => x.FetchedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
         });
 
         SeedData.Apply(b);
