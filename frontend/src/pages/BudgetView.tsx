@@ -136,10 +136,10 @@ export function BudgetView({
                   value={budgetValueInput}
                   onChange={(e) => setBudgetValueInput(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter') handleSaveBudget(); }}
-                  className="w-24 px-2 py-1 bg-white border border-stone-200/80 rounded-lg text-sm font-medium focus:outline-none focus:ring-4 focus:ring-zinc-900/10 focus:border-zinc-900"
+                  className="w-24 px-2 py-1 bg-white border border-stone-200/80 rounded-xl text-sm font-medium focus:outline-none focus:ring-4 focus:ring-emerald-600/15 focus:border-emerald-600"
                   autoFocus
                 />
-                <Button aria-label="Zapisz budżet" title="Zapisz budżet" onClick={handleSaveBudget} className="!p-1 rounded-lg">
+                <Button aria-label="Zapisz budżet" title="Zapisz budżet" onClick={handleSaveBudget} className="!p-1 rounded-xl">
                   <Check className="w-3.5 h-3.5" />
                 </Button>
               </div>
@@ -176,7 +176,7 @@ export function BudgetView({
           )}
 
           {/* Filtry */}
-          <div role="tablist" aria-label="Filtr wydatków" className="inline-flex p-0.5 bg-stone-200/60 rounded-lg">
+          <div role="tablist" aria-label="Filtr wydatków" className="inline-flex p-0.5 bg-stone-200/60 rounded-xl">
             {FILTERS.map(f => (
               <button
                 key={f.key}
@@ -184,7 +184,7 @@ export function BudgetView({
                 role="tab"
                 aria-selected={filter === f.key}
                 onClick={() => setFilter(f.key)}
-                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors cursor-pointer ${filter === f.key ? 'bg-white text-zinc-900 shadow-xs' : 'text-stone-600 hover:text-zinc-900'}`}
+                className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${filter === f.key ? 'bg-white text-zinc-900 shadow-xs' : 'text-stone-600 hover:text-zinc-900'}`}
               >
                 {f.label} <span className="text-xs text-stone-400 tabular-nums">{counts[f.key]}</span>
               </button>
@@ -196,7 +196,7 @@ export function BudgetView({
               {rows.map(row => (
                 <div key={row.id} className="group flex items-center justify-between gap-3 px-1 py-2.5 hover:bg-stone-100/60 transition-colors">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="bg-stone-100 p-2 rounded-lg text-stone-600 shrink-0">{row.icon}</div>
+                    <div className="bg-stone-100 p-2 rounded-xl text-stone-600 shrink-0">{row.icon}</div>
                     <div className="min-w-0">
                       <div className="font-medium text-zinc-900 text-sm truncate">{row.title}</div>
                       <div className="text-xs text-stone-500">{row.subtitle}</div>
@@ -227,7 +227,7 @@ export function BudgetView({
         {/* Szybkie dodawanie */}
         <aside className="h-fit lg:sticky lg:top-0">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500 mb-2">Dodaj wydatek</h3>
-          <form onSubmit={handleAddExpense} className="space-y-3 p-4 bg-white border border-stone-200 rounded-lg">
+          <form onSubmit={handleAddExpense} className="space-y-3 p-4 bg-white border border-stone-200 rounded-xl">
             <Input
               aria-label="Tytuł wydatku"
               type="text"

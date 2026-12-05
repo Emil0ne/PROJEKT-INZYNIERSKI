@@ -2,6 +2,7 @@ import { CalendarDays, Wallet, MapPin, Luggage, ChevronRight, Plane, Hotel, Car,
 import type { BudgetCategory, BudgetItem } from '../types/budget';
 import type { ScheduleItem, TripDay } from '../types/trip';
 import { calculateBudgetSummary } from '../lib/budget';
+import { formatDateRange } from '../lib/dates';
 import { DEFAULT_CURRENCY, DEFAULT_PIN_COLOR } from '../lib/constants';
 import { EmptyState, ProgressBar } from '../components/ui';
 import { WeatherStrip } from '../components/planer/WeatherStrip';
@@ -83,7 +84,7 @@ export function OverviewView({
       {/* KPI bar */}
       <div className="grid grid-cols-2 lg:grid-cols-4 divide-x divide-stone-200 border-y border-stone-200 [&>*:nth-child(n+3)]:max-lg:border-t [&>*:nth-child(n+3)]:max-lg:border-stone-200">
         <Kpi icon={<CalendarDays />} label="Termin" footer={<span className="text-xs text-stone-500">{totalDays} {dayWord}</span>}>
-          <span className="text-base">{startDate || 'Brak'} – {endDate || 'Brak'}</span>
+          <span className="text-base">{startDate && endDate ? formatDateRange(startDate, endDate) : `${startDate || 'Brak'} – ${endDate || 'Brak'}`}</span>
         </Kpi>
         <Kpi
           icon={<Wallet />}
