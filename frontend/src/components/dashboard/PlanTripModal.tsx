@@ -43,9 +43,9 @@ const WIZARD_QUESTIONS = [
 const TOTAL_STEPS = WIZARD_QUESTIONS.length;
 
 const CHIP_BASE = 'px-3 py-1.5 rounded-full border text-sm font-medium transition-colors cursor-pointer';
-const CHIP_ON = 'bg-zinc-900 border-zinc-900 text-white';
+const CHIP_ON = 'bg-emerald-600 border-emerald-600 text-white';
 const CHIP_OFF = 'bg-white border-stone-300 text-zinc-800 hover:border-stone-400';
-const TEXT_INPUT = 'w-full px-3 py-2 bg-white border border-stone-300 rounded-lg text-sm text-zinc-900 placeholder:text-stone-400 focus:outline-none focus:ring-4 focus:ring-zinc-900/10 focus:border-zinc-900';
+const TEXT_INPUT = 'w-full px-3 py-2 bg-white border border-stone-300 rounded-xl text-sm text-zinc-900 placeholder:text-stone-400 focus:outline-none focus:ring-4 focus:ring-emerald-600/15 focus:border-emerald-600';
 
 function AssistantBubble({ children }: { children: ReactNode }) {
   return (
@@ -53,7 +53,7 @@ function AssistantBubble({ children }: { children: ReactNode }) {
       <div className="w-7 h-7 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center shrink-0">
         <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
       </div>
-      <div className="bg-stone-100 text-zinc-800 text-sm leading-relaxed rounded-xl rounded-tl-sm px-3.5 py-2.5 max-w-[90%]">{children}</div>
+      <div className="bg-stone-100 text-zinc-800 text-sm leading-relaxed rounded-2xl rounded-tl-sm px-3.5 py-2.5 max-w-[90%]">{children}</div>
     </div>
   );
 }
@@ -61,7 +61,7 @@ function AssistantBubble({ children }: { children: ReactNode }) {
 function UserBubble({ children }: { children: ReactNode }) {
   return (
     <div className="flex justify-end">
-      <div className="bg-zinc-900 text-white text-sm leading-relaxed rounded-xl rounded-tr-sm px-3.5 py-2.5 max-w-[85%]">{children}</div>
+      <div className="bg-emerald-600 text-white text-sm leading-relaxed rounded-2xl rounded-tr-sm px-3.5 py-2.5 max-w-[85%]">{children}</div>
     </div>
   );
 }
@@ -387,7 +387,7 @@ export function PlanTripModal({ isOpen, onClose }: PlanTripModalProps) {
 
   const destinationField = (
     <div className="relative" ref={dropdownRef}>
-      <div className="border border-stone-300 rounded-lg focus-within:ring-4 focus-within:ring-zinc-900/10 focus-within:border-zinc-900 hover:border-stone-400 transition-colors bg-white flex items-center relative z-20">
+      <div className="border border-stone-300 rounded-xl focus-within:ring-4 focus-within:ring-emerald-600/15 focus-within:border-emerald-600 hover:border-stone-400 transition-colors bg-white flex items-center relative z-20">
         <div className="pl-4 text-xs font-semibold uppercase tracking-wider text-stone-500 whitespace-nowrap flex items-center gap-2">
           {isModalSearching ? <Loader2 className="w-4 h-4 text-stone-500 animate-spin" /> : null}
           Dokąd?
@@ -430,7 +430,7 @@ export function PlanTripModal({ isOpen, onClose }: PlanTripModalProps) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             role="listbox"
-            className={`absolute top-full left-0 right-0 mt-2 bg-white border border-stone-200 rounded-lg shadow-md ${LAYER.dropdown} overflow-hidden max-h-64 overflow-y-auto`}
+            className={`absolute top-full left-0 right-0 mt-2 bg-white border border-stone-200 rounded-2xl shadow-float ${LAYER.dropdown} overflow-hidden max-h-64 overflow-y-auto`}
           >
             {modalSearchResults.map((place, index) => (
               <div
@@ -440,14 +440,14 @@ export function PlanTripModal({ isOpen, onClose }: PlanTripModalProps) {
                 aria-selected={focusedIndex === index}
                 onClick={() => selectDestination(place)}
                 className={`flex items-center justify-between px-4 py-2.5 cursor-pointer border-b border-stone-100 last:border-0 transition-colors ${
-                  focusedIndex === index ? 'bg-stone-100' : 'hover:bg-stone-50'
+                  focusedIndex === index ? 'bg-emerald-50' : 'hover:bg-emerald-50/60'
                 }`}
               >
                 <div className="pr-4">
                   <div className="font-medium text-zinc-900 text-sm">{place.name}</div>
                   <div className="text-xs text-stone-500 mt-0.5 line-clamp-1">{place.displayName}</div>
                 </div>
-                <span className="bg-stone-100 text-stone-600 text-[10px] font-semibold px-2 py-0.5 rounded-md uppercase tracking-wider shrink-0">
+                <span className="bg-stone-100 text-stone-600 text-[10px] font-semibold px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0">
                   {place.kind === 'country' ? 'Kraj' : place.kind === 'region' ? 'Region' : 'Miasto'}
                 </span>
               </div>
@@ -463,7 +463,7 @@ export function PlanTripModal({ isOpen, onClose }: PlanTripModalProps) {
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            className={`absolute top-full left-0 right-0 mt-2 bg-white border border-stone-200 rounded-lg shadow-md ${LAYER.dropdown} px-4 py-3 text-sm text-stone-500`}
+            className={`absolute top-full left-0 right-0 mt-2 bg-white border border-stone-200 rounded-2xl shadow-float ${LAYER.dropdown} px-4 py-3 text-sm text-stone-500`}
           >
             Nie znaleziono pasujących miast ani państw.
           </motion.div>
@@ -473,7 +473,7 @@ export function PlanTripModal({ isOpen, onClose }: PlanTripModalProps) {
   );
 
   const datesField = (
-    <div className="flex flex-col sm:flex-row border border-stone-300 rounded-lg overflow-hidden bg-white">
+    <div className="flex flex-col sm:flex-row border border-stone-300 rounded-xl overflow-hidden bg-white">
       <div
         className="relative flex-1 p-2 sm:border-r border-stone-300 focus-within:bg-stone-50 transition-colors group cursor-pointer"
         onClick={() => {
@@ -626,8 +626,8 @@ export function PlanTripModal({ isOpen, onClose }: PlanTripModalProps) {
                   aria-checked={pace === opt.id}
                   onClick={() => setPace(opt.id)}
                   className={cx(
-                    'text-left rounded-lg border px-3 py-2 transition-colors cursor-pointer',
-                    pace === opt.id ? 'bg-zinc-900 border-zinc-900 text-white' : 'bg-white border-stone-300 text-zinc-800 hover:border-stone-400',
+                    'text-left rounded-xl border px-3 py-2 transition-colors cursor-pointer',
+                    pace === opt.id ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-stone-300 text-zinc-800 hover:border-stone-400',
                   )}
                 >
                   <div className="text-sm font-medium">{opt.label}</div>
@@ -729,7 +729,7 @@ export function PlanTripModal({ isOpen, onClose }: PlanTripModalProps) {
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative bg-white rounded-xl border border-stone-200 shadow-xl w-full max-w-xl p-6 md:p-8 z-10 overflow-visible"
+              className="relative bg-white rounded-3xl border border-stone-200 shadow-float w-full max-w-xl p-6 md:p-8 z-10 overflow-visible"
             >
               <IconButton
                 label="Zamknij"
@@ -745,7 +745,7 @@ export function PlanTripModal({ isOpen, onClose }: PlanTripModalProps) {
               </h2>
 
               <div className="space-y-5 relative">
-                <div role="radiogroup" aria-label="Tryb tworzenia podróży" className="grid grid-cols-2 gap-1 p-1 bg-stone-100 rounded-lg">
+                <div role="radiogroup" aria-label="Tryb tworzenia podróży" className="grid grid-cols-2 gap-1 p-1 bg-stone-100 rounded-full">
                   {([
                     { id: 'empty', label: 'Pusty plan', icon: <FileText className="w-4 h-4" /> },
                     { id: 'ai', label: 'Wygeneruj plan z AI', icon: <Sparkles className="w-4 h-4" /> },
@@ -756,7 +756,7 @@ export function PlanTripModal({ isOpen, onClose }: PlanTripModalProps) {
                       role="radio"
                       aria-checked={mode === opt.id}
                       onClick={() => { setMode(opt.id); setPlanError(''); }}
-                      className={`flex items-center justify-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors cursor-pointer ${
+                      className={`flex items-center justify-center gap-2 px-3 py-2 rounded-full text-sm font-semibold transition-colors cursor-pointer ${
                         mode === opt.id
                           ? 'bg-white text-zinc-900 shadow-xs border border-stone-200'
                           : 'text-stone-600 hover:text-zinc-900 border border-transparent'
@@ -778,7 +778,7 @@ export function PlanTripModal({ isOpen, onClose }: PlanTripModalProps) {
                 )}
 
                 {planError && (
-                  <div role="alert" className="p-3 text-sm text-red-600 bg-red-50 border border-red-100 rounded-lg">
+                  <div role="alert" className="p-3 text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl">
                     {planError}
                   </div>
                 )}
