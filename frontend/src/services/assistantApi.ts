@@ -9,6 +9,8 @@
 import { DAY_COLORS, DEFAULT_TOTAL_BUDGET } from '../lib/constants';
 import { countTripDays, generateTripDays } from '../lib/dates';
 import { centroid, distanceKm, routeLengthKm, sortByNearestNeighbor, type LatLng } from '../lib/geo';
+import { PROFILE_LABEL, chooseProfile, compareRoutes, fetchOptimalOrder } from '../lib/routing';
+import { retimeAfterReorder } from '../lib/schedule';
 import { geocodeAddress } from '../lib/geocoding';
 import {
   CURATED_CITIES,
@@ -326,7 +328,10 @@ async function generateTripPlanMock(params: GenerateTripPlanParams): Promise<Gen
       customTitle: labels.join(' · '),
       items: spots.map((spot, k) => {
         const isNight = spot.category === 'nightlife';
-        const minutes = isNight ? Math.max(20.5 * 60, startHour * 60 + k * spacingMin) : startHour * 60 + k * spacingMin;
+        const nightIndex = spots.slice(0, k).filter((s) => s.category === 'nightlife').length;
+        const minutes = isNight
+          ? Math.max(20.5 * 60 + nightIndex * 90, startHour * 60 + k * spacingMin)
+          : startHour * 60 + k * spacingMin;
         return toScheduleItem({ ...spot, cost: Math.round(spot.cost * scale) }, formatTime(minutes));
       }),
     };
@@ -348,7 +353,10 @@ const INTEREST_KEYWORDS: [InterestId, RegExp][] = [
 
 const NEARBY_LIMIT_KM = 6;
 
-const optimizeDay = (trip: Trip, day: TripDay): AskTripAssistantResult => {
+/** Od tej godziny punkt jest „wieczorny” – optymalizacja nie przenosi go na dzień. */
+const EVENING_FROM = 18 * 60;
+
+const optimizeDay = async (trip: Trip, day: TripDay): Promise<AskTripAssistantResult> => {
   const dayName = day.customTitle || `Dzień ${day.dayNumber}`;
   if (day.items.length < 3) {
     return {
@@ -356,21 +364,50 @@ const optimizeDay = (trip: Trip, day: TripDay): AskTripAssistantResult => {
     };
   }
 
-  const before = routeLengthKm(day.items);
-  const sorted = sortByNearestNeighbor(day.items);
-  const after = routeLengthKm(sorted);
+  // Pora dnia zostaje: punkty dzienne i wieczorne (od 18:00) układamy osobno – inaczej optymalizacja
+  // samej odległości wrzuciłaby bar z koktajlami na przedpołudnie, bo leży obok parku.
+  const byTime = [...day.items].sort((x, y) => parseTime(x.time) - parseTime(y.time));
+  const daytime = byTime.filter((i) => parseTime(i.time) < EVENING_FROM);
+  const evening = byTime.filter((i) => parseTime(i.time) >= EVENING_FROM);
+  const profile = chooseProfile(day.items);
+
+  let viaStreets = true;
+  /** Optymalna kolejność bloku; anchor = punkt, z którego wychodzimy (zostaje na miejscu, nie wchodzi do wyniku). */
+  const orderBlock = async (block: ScheduleItem[], anchor: ScheduleItem | null): Promise<ScheduleItem[]> => {
+    const points = anchor ? [anchor, ...block] : block;
+    if (points.length < 3) return block;
+    try {
+      const order = await fetchOptimalOrder(points, profile);
+      const ordered = order.map((i) => points[i]);
+      return anchor ? ordered.slice(1) : ordered;
+    } catch {
+      viaStreets = false;
+      const ordered = sortByNearestNeighbor(points);
+      return anchor ? ordered.slice(1) : ordered;
+    }
+  };
+
+  const daySorted = await orderBlock(daytime, null);
+  const eveningSorted = await orderBlock(evening, daySorted[daySorted.length - 1] ?? null);
+  const sorted = [...daySorted, ...eveningSorted];
+  const method = viaStreets
+    ? `liczę po drogach (${PROFILE_LABEL[profile]}), osobno dla dnia i wieczoru, a godziny przeliczam: pobyt jak dotąd + czas dojścia`
+    : 'serwis tras jest niedostępny, więc układam od najbliższego sąsiada w linii prostej (osobno dzień i wieczór)';
+  const { beforeKm: before, afterKm: after } = await compareRoutes(day.items, sorted);
 
   if (before - after < 0.05) {
     return { message: `Kolejność punktów w „${dayName}” jest już praktycznie optymalna (ok. ${before.toFixed(1)} km trasy).` };
   }
 
-  // Zachowujemy dotychczasowe godziny – przypisujemy je rosnąco do nowej kolejności
-  const times = day.items.map((i) => i.time).sort((x, y) => parseTime(x) - parseTime(y));
-  const reorderedDayItems = sorted.map((item, i) => ({ ...item, time: times[i] }));
+  // Godziny: pobyty jak w dotychczasowym planie, dojazdy dla nowej kolejności; wieczór startuje o swojej porze
+  const reorderedDayItems = [
+    ...retimeAfterReorder(daytime, daySorted, null),
+    ...retimeAfterReorder(evening, eveningSorted, null),
+  ];
   const savedPct = Math.round(((before - after) / before) * 100);
 
   return {
-    message: `Zoptymalizowałem trasę w „${dayName}” (${trip.title}): z ${before.toFixed(1)} km do ${after.toFixed(1)} km (−${savedPct}%). Pierwszy punkt zostaje bez zmian, kolejne układam od najbliższego sąsiada.`,
+    message: `Zoptymalizowałem trasę w „${dayName}” (${trip.title}): z ${before.toFixed(1)} km do ${after.toFixed(1)} km (−${savedPct}%). Pierwszy punkt zostaje bez zmian, a kolejne – ${method}.`,
     reorderedDayItems,
   };
 };
