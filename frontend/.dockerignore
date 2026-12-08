@@ -1,0 +1,26 @@
+# Paczki i wynik budowania powstają w kontenerze
+node_modules
+dist
+
+# Lokalna konfiguracja (adres API, klucz map) nie może trafić do obrazu –
+# wartości podaje się argumentami budowania (zob. Dockerfile)
+.env
+.env.local
+.env.*.local
+*.local
+
+# Testy e2e i ich wyniki nie są potrzebne do zbudowania aplikacji
+e2e
+e2e-results
+e2e-screenshots
+playwright-report
+
+# Pliki samego Dockera, gita i edytora
+Dockerfile
+.dockerignore
+.git
+.gitignore
+.vscode
+.idea
+*.log
+README.md
