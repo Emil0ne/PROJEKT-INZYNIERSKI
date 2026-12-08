@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Testy e2e (Playwright): wyniki, raport HTML i zrzuty ekranu
+e2e-results
+playwright-report
+e2e-screenshots
