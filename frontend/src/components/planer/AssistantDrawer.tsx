@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Check, Loader2, MapPin, Plus, Route, Send, Sparkles, X } from 'lucide-react';
 import { Button, IconButton, cx } from '../ui';
 import { LAYER } from '../../lib/layers';
-import { formatKm, routeLengthKm } from '../../lib/geo';
+import { formatKm } from '../../lib/geo';
+import { compareRoutes } from '../../lib/routing';
 import { askTripAssistant } from '../../services/assistantApi';
 import { useAiMode, type AiMode } from '../../services/apiClient';
 import type { ScheduleItem, Trip, TripDay } from '../../types/trip';
@@ -24,6 +25,8 @@ interface ReorderPreview {
   items: ScheduleItem[];
   beforeKm: number;
   afterKm: number;
+  /** true – dystanse po drogach; false – w linii prostej (serwis tras niedostępny). */
+  viaStreets: boolean;
 }
 
 interface AssistantMessage {
@@ -44,6 +47,8 @@ interface AssistantDrawerProps {
   activeDay: TripDay | undefined;
   onApplyReorder: (dayId: string, items: ScheduleItem[]) => void;
   onAddItems: (dayId: string, items: ScheduleItem[]) => void;
+  /** Pytanie do wpisania w pole (np. z ostrzeżenia o budżecie); nowe `id` = nowe pytanie. */
+  draft?: { id: number; text: string } | null;
 }
 
 const dayLabel = (day: TripDay) => day.customTitle || `Dzień ${day.dayNumber}`;
@@ -56,7 +61,7 @@ const matchesCurrentItems = (preview: ReorderPreview, day: TripDay | undefined):
 };
 
 /** Boczny panel Asystenta Logistyki: czat + karty podglądu zmian w aktywnym dniu. */
-export function AssistantDrawer({ isOpen, onClose, trip, activeDay, onApplyReorder, onAddItems }: AssistantDrawerProps) {
+export function AssistantDrawer({ isOpen, onClose, trip, activeDay, onApplyReorder, onAddItems, draft = null }: AssistantDrawerProps) {
   const [messages, setMessages] = useState<AssistantMessage[]>([
     {
       id: 0,
@@ -67,6 +72,12 @@ export function AssistantDrawer({ isOpen, onClose, trip, activeDay, onApplyReord
   const aiMode = useAiMode();
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  // Nowy szkic pytania trafia do pola (reset stanu w trakcie renderowania, jak w AuthModal)
+  const [draftId, setDraftId] = useState<number | null>(null);
+  if (draft && draft.id !== draftId) {
+    setDraftId(draft.id);
+    setInput(draft.text);
+  }
   const nextId = useRef(1);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -89,11 +100,7 @@ export function AssistantDrawer({ isOpen, onClose, trip, activeDay, onApplyReord
     try {
       const result = await askTripAssistant({ trip, activeDayId: day.id, prompt });
       const reorder: ReorderPreview | undefined = result.reorderedDayItems
-        ? {
-            items: result.reorderedDayItems,
-            beforeKm: routeLengthKm(day.items),
-            afterKm: routeLengthKm(result.reorderedDayItems),
-          }
+        ? { items: result.reorderedDayItems, ...(await compareRoutes(day.items, result.reorderedDayItems)) }
         : undefined;
       const suggestions = result.suggestedItems && result.suggestedItems.length > 0 ? result.suggestedItems : undefined;
       setMessages((prev) => [
@@ -136,15 +143,15 @@ export function AssistantDrawer({ isOpen, onClose, trip, activeDay, onApplyReord
       aria-label="Asystent AI"
       aria-hidden={!isOpen}
       className={cx(
-        'absolute right-0 top-0 bottom-0 w-full max-w-[400px] flex flex-col bg-[#FAF9F6] border-l border-stone-200 shadow-lg',
+        'absolute right-3 top-3 bottom-3 lg:right-4 lg:top-4 lg:bottom-4 w-[calc(100%-1.5rem)] max-w-[400px] flex flex-col overflow-hidden rounded-3xl bg-stone-50/95 backdrop-blur-md border border-stone-200/70 shadow-float',
         'transition-transform duration-300 ease-out',
         LAYER.floating,
-        isOpen ? 'translate-x-0' : 'translate-x-full invisible',
+        isOpen ? 'translate-x-0' : 'translate-x-[calc(100%+2rem)] invisible',
       )}
     >
       <div className="flex items-center justify-between gap-2 px-4 h-14 border-b border-stone-200 bg-white shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-full bg-emerald-50 flex items-center justify-center shrink-0">
             <Sparkles className="w-4 h-4 text-emerald-600" />
           </div>
           <div className="min-w-0">
@@ -174,7 +181,7 @@ export function AssistantDrawer({ isOpen, onClose, trip, activeDay, onApplyReord
                 className={cx(
                   'max-w-[90%] px-3.5 py-2.5 rounded-xl text-sm leading-relaxed',
                   m.role === 'user'
-                    ? 'bg-zinc-900 text-white rounded-br-sm'
+                    ? 'bg-emerald-600 text-white rounded-br-sm'
                     : 'bg-white border border-stone-200 text-zinc-800 rounded-bl-sm',
                 )}
               >
@@ -185,6 +192,7 @@ export function AssistantDrawer({ isOpen, onClose, trip, activeDay, onApplyReord
                 <div className="w-full bg-white border border-stone-200 rounded-xl p-3.5 space-y-3">
                   <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-stone-500">
                     <Route className="w-3.5 h-3.5" /> Nowa kolejność
+                    <span className="ml-auto normal-case tracking-normal font-medium text-stone-400">{m.reorder.viaStreets ? 'dystans po drogach' : 'w linii prostej'}</span>
                   </div>
                   <div className="flex items-center gap-2 text-sm tabular-nums">
                     <span className="text-stone-500 line-through">{formatKm(m.reorder.beforeKm)}</span>
@@ -267,7 +275,7 @@ export function AssistantDrawer({ isOpen, onClose, trip, activeDay, onApplyReord
             onChange={(e) => setInput(e.target.value)}
             aria-label="Wiadomość do Asystenta"
             placeholder="Zapytaj o trasę, miejsca, tempo…"
-            className="flex-1 min-w-0 px-3 py-2 bg-white border border-stone-300 rounded-lg text-sm focus:outline-none focus:ring-4 focus:ring-zinc-900/10 focus:border-zinc-900"
+            className="flex-1 min-w-0 px-4 py-2 bg-white border border-stone-300 rounded-full text-sm focus:outline-none focus:ring-4 focus:ring-emerald-600/15 focus:border-emerald-600"
           />
           <Button type="submit" aria-label="Wyślij" disabled={!canAsk || input.trim() === ''} className="!p-2.5">
             <Send className="w-4 h-4" />

@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { TileLayer, useMap } from 'react-leaflet';
-import { MAPTILER_ATTRIBUTION, MAPTILER_STYLE_URL, POLISH_LABEL, RASTER_TILES, hasMapTiler } from '../../lib/mapTiles';
+import {
+  MAPTILER_ATTRIBUTION,
+  MAPTILER_STYLE_URL,
+  PARK_LAYER,
+  POLISH_LABEL,
+  RASTER_TILES,
+  hasMapTiler,
+  readMapPalette,
+} from '../../lib/mapTiles';
+import { registerGlMap, unregisterGlMap } from '../../lib/mapPoi';
 
 type Mode = 'vector' | 'raster';
 
@@ -48,16 +57,43 @@ function VectorBaseLayer({ onFail }: { onFail: () => void }) {
         };
 
         const gl = layer.getMaplibreMap();
-        // Etykiety po polsku: podmieniamy pole tekstu w warstwach z nazwami miejsc.
-        gl.on('style.load', () => {
+        // Udostępniamy mapę wektorową do rozpoznawania klikniętych atrakcji (lib/mapPoi.ts)
+        // _update() wtyczki ustawia widok MapLibre na bieżący środek/zoom Leafleta (metoda wewnętrzna, stąd rzutowanie)
+        registerGlMap(map, gl, () => (layer as unknown as { _update?: () => void })._update?.());
+        const removeLayer = cleanup;
+        cleanup = () => {
+          unregisterGlMap(map);
+          removeLayer();
+        };
+        // Etykiety po polsku + kolory podkładu z palety aplikacji (woda, ląd, zieleń).
+        const applyStyle = () => {
+          const palette = readMapPalette();
           for (const styleLayer of gl.getStyle().layers ?? []) {
-            if (styleLayer.type !== 'symbol') continue;
-            const textField = gl.getLayoutProperty(styleLayer.id, 'text-field');
-            if (textField && isNameLabel(textField)) {
-              gl.setLayoutProperty(styleLayer.id, 'text-field', POLISH_LABEL as never);
+            const { id, type } = styleLayer;
+            const sourceLayer = (styleLayer as { 'source-layer'?: string })['source-layer'];
+            if (type === 'symbol') {
+              const textField = gl.getLayoutProperty(id, 'text-field');
+              if (textField && isNameLabel(textField)) {
+                gl.setLayoutProperty(id, 'text-field', POLISH_LABEL as never);
+              }
+            } else if (type === 'background') {
+              gl.setPaintProperty(id, 'background-color', palette.land);
+            } else if (type === 'fill' && sourceLayer === 'water') {
+              gl.setPaintProperty(id, 'fill-color', palette.water);
+            } else if (type === 'line' && sourceLayer === 'waterway' && /river|stream|canal/i.test(id)) {
+              gl.setPaintProperty(id, 'line-color', palette.waterLine);
+            } else if (type === 'line' && /ferry/i.test(id)) {
+              // Trasy promów zostają, ale wyciszone – na jasnym morzu inaczej tworzą „pajęczynę”
+              gl.setPaintProperty(id, 'line-color', palette.waterLine);
+              gl.setPaintProperty(id, 'line-opacity', 0.7);
+            } else if (type === 'fill' && PARK_LAYER.test(id)) {
+              gl.setPaintProperty(id, 'fill-color', palette.park);
             }
           }
-        });
+        };
+        gl.on('style.load', applyStyle);
+        // Styl mógł się wczytać, zanim podpięliśmy nasłuch (np. z pamięci podręcznej przeglądarki)
+        if (gl.isStyleLoaded()) applyStyle();
         // Błąd przed załadowaniem stylu (np. klucz odrzucony dla tej domeny) → kafelki rastrowe.
         let loaded = false;
         gl.once('load', () => { loaded = true; });

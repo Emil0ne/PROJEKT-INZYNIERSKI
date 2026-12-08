@@ -9,3 +9,4 @@ export { SectionHeader } from './SectionHeader';
 export { EmptyState } from './EmptyState';
 export { ProgressBar } from './ProgressBar';
 export { cx } from './cx';
+export { SheetHandle } from './BottomSheet';
