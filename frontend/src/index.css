@@ -1,3 +1,5 @@
+@import './theme.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -9,7 +11,12 @@
 }
 
 body {
-  @apply antialiased bg-[#FAF9F6] text-zinc-900;
+  @apply antialiased bg-stone-50 text-zinc-900 font-sans;
+}
+
+::selection {
+  background: rgb(var(--brand-200));
+  color: rgb(var(--ink-900));
 }
 
 /* Czyszczenie domyślnego dymka Leaflet – wygląd popupa zapewnia nasz jasny komponent (klasa app-popup) */
@@ -27,4 +34,67 @@ body {
 .app-popup .leaflet-popup-content {
   margin: 0 !important;
   width: max-content !important;
+}
+
+/* Mapa w palecie aplikacji: tło przed wczytaniem kafelków, font, kontrolki zoomu i atrybucja */
+.leaflet-container {
+  background: rgb(var(--map-land));
+  font-family: inherit;
+}
+
+.leaflet-bar {
+  border: 1px solid rgb(var(--neutral-200)) !important;
+  border-radius: 9999px !important;
+  overflow: hidden;
+  box-shadow: 0 10px 40px -6px rgb(var(--ink-900) / 0.2) !important;
+}
+
+.leaflet-bar a,
+.leaflet-bar a:hover {
+  width: 36px !important;
+  height: 36px !important;
+  line-height: 36px !important;
+  color: rgb(var(--ink-900));
+  border-bottom-color: rgb(var(--neutral-200)) !important;
+}
+
+.leaflet-bar a:hover {
+  background: rgb(var(--brand-50));
+  color: rgb(var(--brand-700));
+}
+
+.leaflet-control-attribution {
+  background: rgb(255 255 255 / 0.75) !important;
+  border-top-left-radius: 8px;
+  color: rgb(var(--neutral-500));
+}
+
+.leaflet-control-attribution a {
+  color: rgb(var(--brand-700));
+}
+
+.visited-leaflet-icon {
+  overflow: visible;
+}
+
+/* Pinezka odwiedzonego miejsca „wpada” na mapę przy dodaniu */
+@keyframes pin-drop {
+  0% { transform: translateY(-14px); opacity: 0; }
+  60% { transform: translateY(2px); opacity: 1; }
+  100% { transform: translateY(0); }
+}
+
+.visited-pin {
+  animation: pin-drop 0.35s ease-out;
+}
+
+.visited-leaflet-icon:hover {
+  z-index: 1000 !important;
+}
+
+/* Telefon: dolny arkusz zasłania dół mapy – przyciski zoomu chowamy (zostaje gest szczypania) */
+@media (max-width: 1023px) {
+  .leaflet-control-zoom {
+    display: none;
+  }
 }

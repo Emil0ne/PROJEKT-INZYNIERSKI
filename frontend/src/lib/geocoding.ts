@@ -94,20 +94,59 @@ interface NominatimSearchResult {
   addresstype?: string;
   class?: string;
   type?: string;
+  /** Nazwa w różnych językach (przy `namedetails=1`), np. { name: '阪急西院駅', 'name:en': 'Hankyu Saiin Station' }. */
+  namedetails?: Record<string, string> | null;
 }
 
 interface NominatimReverseResult {
   name?: string;
   display_name?: string;
-  address?: { road?: string; country_code?: string };
+  namedetails?: Record<string, string> | null;
+  address?: {
+    road?: string;
+    pedestrian?: string;
+    square?: string;
+    footway?: string;
+    house_number?: string;
+    neighbourhood?: string;
+    suburb?: string;
+    city?: string;
+    town?: string;
+    village?: string;
+    country_code?: string;
+  };
 }
+
+/**
+ * Nazwa czytelna dla polskiego użytkownika: polska → angielska → transliteracja łacińska → oryginalna.
+ * Nominatim z `accept-language=pl` i tak zwraca nazwę lokalną, gdy brak polskiej (np. 阪急西院駅) –
+ * dlatego prosimy o wszystkie warianty (namedetails) i wybieramy sami.
+ */
+const readableName = (details: Record<string, string> | null | undefined): string | null => {
+  if (!details) return null;
+  for (const key of ['name:pl', 'name:en', 'name:latin', 'int_name', 'name']) {
+    const value = details[key]?.trim();
+    if (value) return value;
+  }
+  // np. 'name:ja-Latn', 'name:zh-Latn-pinyin'
+  const latn = Object.entries(details).find(([k, v]) => /^name:[a-z]{2,3}-Latn/.test(k) && v.trim());
+  return latn ? latn[1].trim() : null;
+};
 
 const NOMINATIM = 'https://nominatim.openstreetmap.org';
 
-const fromNominatim = (r: NominatimSearchResult): GeocodedPlace => ({
+const fromNominatim = (r: NominatimSearchResult): GeocodedPlace => {
+  const parts = (r.display_name || '').split(',').map((x) => x.trim());
+  const name = readableName(r.namedetails) ?? parts[0] ?? 'Miejsce';
+  // Pierwszy człon adresu (nazwa obiektu) zastępujemy czytelną nazwą; reszta adresu bez zmian
+  const displayName = parts.length > 0 && parts[0] ? [name, ...parts.slice(1)].join(', ') : name;
+  return mapNominatim(r, name, displayName);
+};
+
+const mapNominatim = (r: NominatimSearchResult, name: string, displayName: string): GeocodedPlace => ({
   id: String(r.place_id),
-  name: r.display_name ? r.display_name.split(',')[0] : 'Miejsce',
-  displayName: r.display_name || '',
+  name,
+  displayName,
   lat: parseFloat(r.lat),
   lng: parseFloat(r.lon),
   kind: r.addresstype === 'country' ? 'country' : 'other',
@@ -126,7 +165,7 @@ export async function searchPlaces(
   options: { limit?: number; bias?: SearchBias | null } = {},
 ): Promise<GeocodedPlace[]> {
   const { limit = 6, bias } = options;
-  let url = `${NOMINATIM}/search?format=json&limit=${limit}&accept-language=pl&q=${encodeURIComponent(query.trim())}`;
+  let url = `${NOMINATIM}/search?format=json&limit=${limit}&accept-language=pl&namedetails=1&q=${encodeURIComponent(query.trim())}`;
   if (bias) {
     const left = bias.lng - bias.delta;
     const right = bias.lng + bias.delta;
@@ -148,7 +187,7 @@ const isAirport = (r: NominatimSearchResult) => r.class === 'aeroway' && (r.type
 export async function searchAirports(query: string, limit = 5, signal?: AbortSignal): Promise<GeocodedPlace[]> {
   const q = query.trim();
   const url = (term: string) =>
-    `${NOMINATIM}/search?format=json&q=${encodeURIComponent(term)}&limit=${limit}&accept-language=pl`;
+    `${NOMINATIM}/search?format=json&q=${encodeURIComponent(term)}&limit=${limit}&accept-language=pl&namedetails=1`;
 
   const settled = await Promise.allSettled([
     fetchJson<NominatimSearchResult[] | null>(url(`${q} airport`), signal),
@@ -192,10 +231,21 @@ export function reverseCountryCode(lat: number, lng: number): Promise<string | n
 /** Reverse geocoding: współrzędne → czytelna nazwa miejsca. */
 export async function reverseGeocode(lat: number, lng: number): Promise<string> {
   const data = await fetchJson<NominatimReverseResult | null>(
-    `${NOMINATIM}/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=pl`,
+    `${NOMINATIM}/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&namedetails=1&accept-language=pl`,
   );
   if (data && data.display_name) {
-    return data.name || data.address?.road || data.display_name.split(',')[0];
+    // 1) nazwany obiekt (np. muzeum) – w czytelnej wersji językowej. Sam numer (np. „41” – numer stoiska
+    //    w Sukiennicach z pola ref) to nie nazwa: wtedy lepszy jest adres.
+    const named = readableName(data.namedetails) ?? data.name;
+    if (named && !/^\d+[a-z]?$/i.test(named)) return named;
+    // 2) adres: „Rynek Główny 11” zamiast samego „11”
+    const a = data.address ?? {};
+    const street = a.road || a.pedestrian || a.square || a.footway;
+    if (street) return a.house_number ? `${street} ${a.house_number}` : street;
+    // 3) okolica/miasto
+    const area = a.neighbourhood || a.suburb || a.city || a.town || a.village;
+    if (area) return area;
+    return data.display_name.split(',')[0];
   }
   return 'Wybrane miejsce';
 }

@@ -10,7 +10,7 @@ export function Footer() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col md:flex-row justify-between items-center gap-6">
           <Link to="/" onClick={scrollToTop} className="flex items-center gap-2.5 cursor-pointer">
-            <div className="bg-zinc-900 p-1.5 rounded-lg text-white">
+            <div className="bg-emerald-600 p-1.5 rounded-xl text-white">
               <Globe2 className="w-4 h-4" />
             </div>
             <span className="text-base font-semibold tracking-tight text-zinc-900">TravelPlanner</span>

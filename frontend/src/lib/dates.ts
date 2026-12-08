@@ -50,3 +50,26 @@ export const getDaysUntil = (startDate: string): string => {
   if (diffDays < 0) return 'Zakończona';
   return `Za ${diffDays} dni`;
 };
+
+/** Zakres dat po polsku, np. „14–18 maj” albo „28 kwi – 3 maj 2027” (rok tylko, gdy nie bieżący). */
+export const formatDateRange = (startDate: string, endDate: string): string => {
+  const start = new Date(`${startDate}T00:00:00`);
+  const end = new Date(`${endDate}T00:00:00`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return '';
+  const showYear = end.getFullYear() !== new Date().getFullYear();
+  const dayMonth = (d: Date) => d.toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' });
+  const year = showYear ? ` ${end.getFullYear()}` : '';
+  if (start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear()) {
+    return start.getDate() === end.getDate()
+      ? `${dayMonth(end)}${year}`
+      : `${start.getDate()}–${dayMonth(end)}${year}`;
+  }
+  return `${dayMonth(start)} – ${dayMonth(end)}${year}`;
+};
+
+/** Data dnia planu po polsku, np. „poniedziałek, 25 maja 2026”. */
+export const formatDayDate = (iso: string): string => {
+  const date = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+};
