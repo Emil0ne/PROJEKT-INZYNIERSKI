@@ -53,7 +53,7 @@ export function AppHeader({ backTo, title, subtitle, layout = 'page', actions }:
             </div>
           ) : (
             <Link to="/dashboard" className="flex items-center gap-2.5 cursor-pointer">
-              <div className="bg-zinc-900 p-1.5 rounded-lg text-white">
+              <div className="bg-emerald-600 p-1.5 rounded-xl text-white">
                 <Globe2 className="w-5 h-5" />
               </div>
               <span className="text-lg font-semibold tracking-tight text-zinc-900">TravelPlanner</span>
@@ -64,7 +64,7 @@ export function AppHeader({ backTo, title, subtitle, layout = 'page', actions }:
         <div className="flex items-center gap-3">
           {actions}
           <div className="hidden sm:flex items-center gap-2.5 mr-1 border-r border-stone-200 pr-4">
-            <div className="w-8 h-8 bg-stone-100 border border-stone-200 rounded-full flex items-center justify-center text-zinc-700 text-sm font-semibold">{userName.charAt(0)}</div>
+            <div className="w-8 h-8 bg-emerald-50 border border-emerald-200 rounded-full flex items-center justify-center text-emerald-800 text-sm font-bold">{userName.charAt(0)}</div>
             <span className="text-sm text-stone-600" title={session?.user.email}>
               Cześć, {userName}
               {session?.demo && <span className="ml-1.5 text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-1.5 py-0.5" title="Logowanie demo – backend logowania nie jest podłączony">demo</span>}
