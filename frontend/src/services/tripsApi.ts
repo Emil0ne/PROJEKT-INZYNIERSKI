@@ -25,6 +25,7 @@ import type { TripBudget } from '../types/budget';
 import type { Place } from '../types/place';
 import type { PackingItem, Trip, TripDay, TripSummary } from '../types/trip';
 import { ApiError, deleteRequest, getJson, isApiEnabled, isBackendUnavailable, postJson, putJson } from './apiClient';
+import { removeTripAiInfo } from './tripAiInfo';
 
 export type NewTripInput = Omit<TripSummary, 'id' | 'status'> & { days?: TripDay[] };
 export type TripFieldsUpdate = Partial<Omit<TripSummary, 'id' | 'status'>>;
@@ -191,8 +192,11 @@ export const createTrip = (input: NewTripInput) =>
 export const updateTrip = (id: string, fields: TripFieldsUpdate) =>
   withFallback('updateTrip', async () => withStatus(await putJson<Trip>(tripPath(id), fields)), () => demo.updateTrip(id, fields));
 
-export const deleteTrip = (id: string) =>
-  withFallback('deleteTrip', () => deleteRequest(tripPath(id)), () => demo.deleteTrip(id));
+export const deleteTrip = async (id: string): Promise<void> => {
+  await withFallback('deleteTrip', () => deleteRequest(tripPath(id)), () => demo.deleteTrip(id));
+  // treści AI trzymane w przeglądarce znikają razem z podróżą
+  removeTripAiInfo(id);
+};
 
 export const saveTripDays = (id: string, days: TripDay[]) =>
   withFallback('saveTripDays', async () => { await putJson<unknown>(`${tripPath(id)}/days`, days); }, () => demo.saveDays(id, days));

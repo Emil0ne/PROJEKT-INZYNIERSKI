@@ -10,6 +10,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 // jsdom nie ma matchMedia – komponenty pytają o nie przy wyborze układu (telefon / desktop).

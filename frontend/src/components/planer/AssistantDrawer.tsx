@@ -47,6 +47,8 @@ interface AssistantDrawerProps {
   activeDay: TripDay | undefined;
   onApplyReorder: (dayId: string, items: ScheduleItem[]) => void;
   onAddItems: (dayId: string, items: ScheduleItem[]) => void;
+  /** Pytanie do wpisania w pole (np. z ostrzeżenia o budżecie); nowe `id` = nowe pytanie. */
+  draft?: { id: number; text: string } | null;
 }
 
 const dayLabel = (day: TripDay) => day.customTitle || `Dzień ${day.dayNumber}`;
@@ -59,7 +61,7 @@ const matchesCurrentItems = (preview: ReorderPreview, day: TripDay | undefined):
 };
 
 /** Boczny panel Asystenta Logistyki: czat + karty podglądu zmian w aktywnym dniu. */
-export function AssistantDrawer({ isOpen, onClose, trip, activeDay, onApplyReorder, onAddItems }: AssistantDrawerProps) {
+export function AssistantDrawer({ isOpen, onClose, trip, activeDay, onApplyReorder, onAddItems, draft = null }: AssistantDrawerProps) {
   const [messages, setMessages] = useState<AssistantMessage[]>([
     {
       id: 0,
@@ -70,6 +72,12 @@ export function AssistantDrawer({ isOpen, onClose, trip, activeDay, onApplyReord
   const aiMode = useAiMode();
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  // Nowy szkic pytania trafia do pola (reset stanu w trakcie renderowania, jak w AuthModal)
+  const [draftId, setDraftId] = useState<number | null>(null);
+  if (draft && draft.id !== draftId) {
+    setDraftId(draft.id);
+    setInput(draft.text);
+  }
   const nextId = useRef(1);
   const listRef = useRef<HTMLDivElement>(null);
 

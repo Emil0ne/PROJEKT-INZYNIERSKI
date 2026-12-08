@@ -16,6 +16,29 @@ export interface BudgetSummary {
 export const sumCosts = (items: ReadonlyArray<{ cost?: number }>): number =>
   items.reduce((acc, item) => acc + (item.cost || 0), 0);
 
+export interface BudgetOverrun {
+  /** Szacowany koszt planu: suma kosztów punktów albo wyższy szacunek podany przez AI. */
+  planned: number;
+  /** O ile plan przekracza budżet. */
+  over: number;
+}
+
+/**
+ * Czy plan wygenerowany przez AI przekracza budżet. Bierzemy wyższą z dwóch wartości: sumę kosztów
+ * punktów planu i łączny szacunek modelu (ten może obejmować też dojazd czy noclegi).
+ * Null, gdy plan mieści się w budżecie albo budżet nie jest ustawiony.
+ */
+export const planBudgetOverrun = (
+  budget: number,
+  scheduleItems: ReadonlyArray<{ cost?: number }>,
+  estimatedCost?: number | null,
+): BudgetOverrun | null => {
+  if (!(budget > 0)) return null;
+  const estimate = estimatedCost != null && Number.isFinite(estimatedCost) ? estimatedCost : 0;
+  const planned = Math.round(Math.max(sumCosts(scheduleItems), estimate));
+  return planned > budget ? { planned, over: Math.round(planned - budget) } : null;
+};
+
 export const calculateBudgetSummary = (
   totalBudget: number,
   customItems: BudgetItem[],
