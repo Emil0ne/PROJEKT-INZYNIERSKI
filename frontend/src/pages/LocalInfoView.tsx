@@ -8,6 +8,8 @@ import type { AverageCost, LocalInfo, LocalInfoSource } from '../types/localInfo
 
 interface LocalInfoViewProps {
   destination: string;
+  /** Id podróży – gdy jej plan wygenerowało AI, panel pokazuje informacje od modelu. */
+  tripId?: string;
   /** Kod kraju celu: string – znany, null – nie udało się ustalić, undefined – jeszcze ustalamy. */
   countryCode: string | null | undefined;
   /** Strefa czasowa celu (IANA) – do różnicy czasu względem Polski. */
@@ -18,8 +20,8 @@ interface LocalInfoViewProps {
 
 const SOURCE_BADGES: Record<LocalInfoSource, { label: string; title: string; className: string }> = {
   ai: { label: 'Wygenerowane przez AI', title: 'Treść wygenerował asystent AI – sprawdź ją przed wyjazdem.', className: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
-  demo: { label: 'Dane demo', title: 'Przykładowe dane – docelowo generuje je asystent AI.', className: 'text-amber-700 bg-amber-50 border-amber-200' },
-  generic: { label: 'Ogólne wskazówki', title: 'Brak szczegółowych danych dla tego kraju – pojawią się po podpięciu asystenta AI.', className: 'text-stone-600 bg-stone-100 border-stone-200' },
+  demo: { label: 'Dane demo', title: 'Przykładowe dane – dla planów wygenerowanych przez AI pokazujemy treść od asystenta.', className: 'text-amber-700 bg-amber-50 border-amber-200' },
+  generic: { label: 'Ogólne wskazówki', title: 'Brak szczegółowych danych dla tego kraju – pojawią się, gdy plan wygeneruje asystent AI.', className: 'text-stone-600 bg-stone-100 border-stone-200' },
 };
 
 const formatMoneyRange = (min: number, max: number, currency: string): string => {
@@ -51,7 +53,7 @@ const Fact = ({ icon, label, children, hint }: { icon: React.ReactNode; label: s
 const InfoCard = ({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) => (
   <section className="bg-white border border-stone-200 rounded-xl p-4">
     <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-900 mb-3">
-      <span className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center [&>svg]:w-4 [&>svg]:h-4">{icon}</span>
+      <span className="w-7 h-7 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center [&>svg]:w-4 [&>svg]:h-4">{icon}</span>
       {title}
     </h3>
     {children}
@@ -70,22 +72,22 @@ const Bullets = ({ items }: { items: string[] }) => (
 );
 
 /** Panel informacji lokalnych: karta kraju (waluta, język, ruch, czas) + kultura, przepisy i orientacyjne ceny. */
-export function LocalInfoView({ destination, countryCode, timeZone, travelDate }: LocalInfoViewProps) {
-  const key = `${countryCode ?? ''}|${destination}`;
+export function LocalInfoView({ destination, tripId, countryCode, timeZone, travelDate }: LocalInfoViewProps) {
+  const key = `${tripId ?? ''}|${countryCode ?? ''}|${destination}`;
   const [loaded, setLoaded] = useState<{ key: string; info: LocalInfo; country: CountryFactsResult | null } | null>(null);
   const [rates, setRates] = useState<Record<string, PlnRate | null>>({});
 
   useEffect(() => {
     if (countryCode === undefined) return;
     let cancelled = false;
-    Promise.all([getLocalInfo(countryCode, destination), countryCode ? getCountryFacts(countryCode) : Promise.resolve(null)])
+    Promise.all([getLocalInfo(countryCode, destination, tripId), countryCode ? getCountryFacts(countryCode) : Promise.resolve(null)])
       .then(([info, country]) => {
         if (!cancelled) setLoaded({ key, info, country });
       });
     return () => {
       cancelled = true;
     };
-  }, [key, countryCode, destination]);
+  }, [key, countryCode, destination, tripId]);
 
   const data = loaded?.key === key ? loaded : null;
   const facts = data?.country?.facts ?? null;
@@ -164,6 +166,9 @@ export function LocalInfoView({ destination, countryCode, timeZone, travelDate }
             <InfoCard icon={<Landmark />} title="Kultura i zwyczaje"><Bullets items={data.info.culture} /></InfoCard>
             <InfoCard icon={<Scale />} title="Przepisy"><Bullets items={data.info.law} /></InfoCard>
             <InfoCard icon={<Banknote />} title="Orientacyjne ceny">
+              {data.info.costsNote && (
+                <p className={cx('text-sm text-stone-700 leading-relaxed', data.info.averageCosts.length > 0 && 'mb-3')}>{data.info.costsNote}</p>
+              )}
               {data.info.averageCosts.length > 0 ? (
                 <dl className="space-y-2.5">
                   {data.info.averageCosts.map((cost) => (
@@ -176,9 +181,9 @@ export function LocalInfoView({ destination, countryCode, timeZone, travelDate }
                     </div>
                   ))}
                 </dl>
-              ) : (
+              ) : !data.info.costsNote ? (
                 <p className="text-sm text-stone-500">Ceny pojawią się po wygenerowaniu planu przez asystenta AI.</p>
-              )}
+              ) : null}
             </InfoCard>
           </div>
 
