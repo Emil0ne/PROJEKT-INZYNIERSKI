@@ -313,7 +313,8 @@ export const BARCELONA_TRIP: Trip = {
   ]),
 };
 
-export const MOCK_TRIPS: Trip[] = [BARCELONA_TRIP, SICILY_TRIP, LONDON_TRIP];
+// BARCELONA_TRIP (trwająca podróż od dziś) wyłączona z listy w wersji testowej UI – zostaje Barcelona z kreatora
+export const MOCK_TRIPS: Trip[] = [SICILY_TRIP, LONDON_TRIP];
 
 export const getTripById = (id: string | undefined): Trip | undefined =>
   MOCK_TRIPS.find((t) => t.id === id);

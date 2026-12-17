@@ -10,7 +10,7 @@ export interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>
 }
 
 const VARIANTS = {
-  neutral: 'text-stone-400 hover:text-zinc-900 hover:bg-stone-100',
+  neutral: 'text-stone-400 hover:text-emerald-700 hover:bg-emerald-50',
   danger: 'text-stone-400 hover:text-red-600 hover:bg-red-50',
   overlay: 'text-white bg-zinc-900/50 hover:bg-zinc-900/70 backdrop-blur-md',
 } as const;
@@ -28,8 +28,8 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       title={label}
       className={cx(
         'p-1.5 transition-colors cursor-pointer shrink-0',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/20',
-        round ? 'rounded-full' : 'rounded-lg',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40',
+        round ? 'rounded-full' : 'rounded-xl',
         VARIANTS[variant],
         className,
       )}

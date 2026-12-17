@@ -37,3 +37,28 @@ export const RASTER_TILES = hasMapTiler
 
 /** Wyrażenie MapLibre: nazwa po polsku, a gdy jej brak – łacińska, na końcu oryginalna. */
 export const POLISH_LABEL: unknown[] = ['coalesce', ['get', 'name:pl'], ['get', 'name:latin'], ['get', 'name']];
+
+/** Kolory podkładu z palety aplikacji (zmienne --map-* w theme.css) – jako `rgb(r, g, b)`. */
+export interface MapPalette {
+  water: string;
+  waterLine: string;
+  land: string;
+  park: string;
+}
+
+const readRgb = (name: string, fallback: [number, number, number], factor = 1): string => {
+  const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const parts = raw.split(/[\s,]+/).map(Number);
+  const rgb = parts.length === 3 && parts.every((n) => Number.isFinite(n)) ? parts : fallback;
+  return `rgb(${rgb.map((n) => Math.round(n * factor)).join(', ')})`;
+};
+
+export const readMapPalette = (): MapPalette => ({
+  water: readRgb('--map-water', [198, 233, 236]),
+  waterLine: readRgb('--map-water', [198, 233, 236], 0.86),
+  land: readRgb('--map-land', [246, 241, 231]),
+  park: readRgb('--map-park', [217, 236, 201]),
+});
+
+/** Warstwy zieleni w stylu MapTiler Streets, które malujemy kolorem parku. */
+export const PARK_LAYER = /^(meadow|scrub|forest|wood|grass|park|nature)/i;

@@ -13,13 +13,13 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 }
 
 const STATES: Record<NonNullable<InputProps['state']>, string> = {
-  default: 'border-stone-300 focus:ring-zinc-900/10 focus:border-zinc-900',
+  default: 'border-stone-300 focus:ring-emerald-600/15 focus:border-emerald-600',
   success: 'border-emerald-600 focus:ring-emerald-600/15',
   error: 'border-red-400 focus:ring-red-400/15',
 };
 
 const FIELD =
-  'w-full py-2.5 bg-white border rounded-lg text-zinc-900 text-sm placeholder:text-stone-400 ' +
+  'w-full py-2.5 bg-white border rounded-xl text-zinc-900 text-sm placeholder:text-stone-400 ' +
   'hover:border-stone-400 focus:outline-none focus:ring-4 transition-colors';
 
 const Label = ({ children }: { children: ReactNode }) => (

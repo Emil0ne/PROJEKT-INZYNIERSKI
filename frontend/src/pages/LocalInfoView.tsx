@@ -51,7 +51,7 @@ const Fact = ({ icon, label, children, hint }: { icon: React.ReactNode; label: s
 const InfoCard = ({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) => (
   <section className="bg-white border border-stone-200 rounded-xl p-4">
     <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-900 mb-3">
-      <span className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center [&>svg]:w-4 [&>svg]:h-4">{icon}</span>
+      <span className="w-7 h-7 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center [&>svg]:w-4 [&>svg]:h-4">{icon}</span>
       {title}
     </h3>
     {children}

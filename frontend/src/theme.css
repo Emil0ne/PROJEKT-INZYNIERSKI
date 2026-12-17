@@ -1,0 +1,50 @@
+/*
+ * Paleta „Morski turkus” – jedyne miejsce z definicją kolorów aplikacji.
+ * Wartości to kanały RGB (Tailwind dokłada przezroczystość: rgb(var(--x) / alfa)).
+ * Ciemny motyw („Noc”) doda w przyszłości blok z nadpisaniem tych samych zmiennych.
+ */
+:root {
+  /* atrament (granatowo-morski) – tekst i ciemne elementy; 900 = #12303a */
+  --ink-50: 243 247 248;
+  --ink-100: 228 238 240;
+  --ink-200: 201 219 223;
+  --ink-300: 163 190 196;
+  --ink-400: 119 152 160;
+  --ink-500: 85 122 131;
+  --ink-600: 61 96 106;
+  --ink-700: 43 77 87;
+  --ink-800: 28 61 71;
+  --ink-900: 18 48 58;
+  --ink-950: 10 32 40;
+
+  /* neutralne z nutą morską – tła, obramowania, tekst pomocniczy; 500 = #5d727a */
+  --neutral-50: 246 249 249;
+  --neutral-100: 238 243 243;
+  --neutral-200: 226 234 235;
+  --neutral-300: 211 223 224;
+  --neutral-400: 159 177 181;
+  --neutral-500: 93 114 122;
+  --neutral-600: 74 94 102;
+  --neutral-700: 58 75 82;
+  --neutral-800: 41 56 62;
+  --neutral-900: 27 39 44;
+  --neutral-950: 15 24 28;
+
+  /* turkus – kolor marki; 600 = #0e7f81 (biały tekst ma kontrast 4,8:1) */
+  --brand-50: 226 243 243;
+  --brand-100: 197 232 232;
+  --brand-200: 143 211 211;
+  --brand-300: 92 188 189;
+  --brand-400: 46 163 165;
+  --brand-500: 20 148 151;
+  --brand-600: 14 127 129;
+  --brand-700: 11 106 108;
+  --brand-800: 10 89 91;
+  --brand-900: 9 74 76;
+  --brand-950: 5 45 46;
+
+  /* kolory mapy (podkład wektorowy MapTiler) */
+  --map-water: 198 233 236;
+  --map-land: 246 241 231;
+  --map-park: 217 236 201;
+}

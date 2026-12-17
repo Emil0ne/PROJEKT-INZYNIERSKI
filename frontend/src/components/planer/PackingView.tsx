@@ -78,12 +78,12 @@ export function PackingView({ items, onToggle, onDelete, onAdd, loadSuggestions 
               {items.map(item => (
                 <div key={item.id} onClick={() => onToggle(item.id)} className={`flex items-center justify-between gap-4 px-1 py-2.5 transition-colors cursor-pointer group ${item.packed ? 'opacity-60' : 'hover:bg-stone-100/60'}`}>
                   <div className="flex items-center gap-3 min-w-0">
-                    <button type="button" aria-label={item.packed ? `Odznacz: ${item.text}` : `Zaznacz jako spakowane: ${item.text}`} aria-pressed={item.packed} className={`shrink-0 flex items-center justify-center w-5 h-5 rounded-md border transition-colors cursor-pointer ${item.packed ? 'bg-emerald-600 border-emerald-600' : 'border-stone-300 bg-white'}`}>
+                    <button type="button" aria-label={item.packed ? `Odznacz: ${item.text}` : `Zaznacz jako spakowane: ${item.text}`} aria-pressed={item.packed} className={`shrink-0 flex items-center justify-center w-5 h-5 rounded-lg border transition-colors cursor-pointer ${item.packed ? 'bg-emerald-600 border-emerald-600' : 'border-stone-300 bg-white'}`}>
                       {item.packed && <Check className="w-3.5 h-3.5 text-white" />}
                     </button>
                     <span className={`text-sm truncate ${item.packed ? 'line-through text-stone-400' : 'text-zinc-800'}`}>{item.text}</span>
                   </div>
-                  <IconButton label="Usuń pozycję" variant="danger" onClick={(e) => { e.stopPropagation(); onDelete(item.id); }} className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"><Trash2 className="w-4 h-4" /></IconButton>
+                  <IconButton label="Usuń pozycję" variant="danger" onClick={(e) => { e.stopPropagation(); onDelete(item.id); }} className="lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100"><Trash2 className="w-4 h-4" /></IconButton>
                 </div>
               ))}
             </div>

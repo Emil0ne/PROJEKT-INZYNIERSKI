@@ -85,7 +85,7 @@ function AirportField({ label, placeholder, value, onChange }: { label: string; 
         rightSlot={isLoading ? <Loader2 className="w-4 h-4 text-stone-400 animate-spin" /> : undefined}
       />
       {results.length > 0 && (
-        <div className={`absolute top-full left-0 right-0 mt-1 bg-white border border-stone-200/80 rounded-lg shadow-sm ${LAYER.dropdown} max-h-48 overflow-y-auto`}>
+        <div className={`absolute top-full left-0 right-0 mt-1 bg-white border border-stone-200/80 rounded-xl shadow-float ${LAYER.dropdown} max-h-48 overflow-y-auto`}>
           {results.map((r) => (
             <button type="button" key={r.id} onMouseDown={(e) => { e.preventDefault(); select(r); }} className="block w-full text-left p-2.5 text-xs font-medium hover:bg-stone-100 cursor-pointer border-b border-stone-100 last:border-0 truncate transition-colors">
               {r.displayName}
@@ -170,7 +170,7 @@ export function FlightsAndHotelView({ customItems, setCustomItems, currency = DE
 
       {/* Inline form */}
       <form onSubmit={handleSubmit} className="flex flex-wrap items-center gap-2 py-3 border-y border-stone-200">
-        <div role="tablist" aria-label="Typ rezerwacji" className="inline-flex p-0.5 bg-stone-200/60 rounded-lg shrink-0">
+        <div role="tablist" aria-label="Typ rezerwacji" className="inline-flex p-0.5 bg-stone-200/60 rounded-xl shrink-0">
           {TYPES.map(t => (
             <button
               key={t.key}
@@ -178,7 +178,7 @@ export function FlightsAndHotelView({ customItems, setCustomItems, currency = DE
               role="tab"
               aria-selected={type === t.key}
               onClick={() => setType(t.key)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors cursor-pointer ${type === t.key ? 'bg-white text-zinc-900 shadow-xs' : 'text-stone-600 hover:text-zinc-900'}`}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${type === t.key ? 'bg-white text-zinc-900 shadow-xs' : 'text-stone-600 hover:text-zinc-900'}`}
             >
               {t.icon} {t.label}
             </button>
@@ -214,7 +214,7 @@ export function FlightsAndHotelView({ customItems, setCustomItems, currency = DE
           {bookings.map(item => {
             const t = TYPES.find(x => x.category === item.category) ?? TYPES[0];
             return (
-              <li key={item.id} className="group flex items-stretch bg-white border border-stone-200 rounded-lg overflow-hidden hover:border-stone-300 transition-colors">
+              <li key={item.id} className="group flex items-stretch bg-white border border-stone-200 rounded-xl overflow-hidden hover:border-stone-300 transition-colors">
                 <div className="flex items-center justify-center w-12 bg-stone-100 text-stone-600 border-r border-dashed border-stone-300 shrink-0">
                   {t.icon}
                 </div>

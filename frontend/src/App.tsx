@@ -44,7 +44,7 @@ function AppShell() {
   const isAppView = location.pathname.startsWith('/dashboard') || location.pathname.startsWith('/planer');
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] font-sans text-zinc-900 overflow-x-hidden flex flex-col">
+    <div className="min-h-screen bg-stone-50 font-sans text-zinc-900 overflow-x-hidden flex flex-col">
       {!isAppView && <Navbar onOpenAuth={openAuth} />}
       <main className="flex-1">
         <Routes>
