@@ -189,6 +189,28 @@ describe('AuthModal', () => {
     });
   });
 
+  describe('pokazywanie hasła', () => {
+    it('przycisk przy haśle ma nazwę i przełącza widoczność', async () => {
+      const { user } = renderModal('login');
+      const password = screen.getByLabelText('Hasło');
+      await user.type(password, 'tajne-haslo');
+
+      const toggle = screen.getByRole('button', { name: 'Pokaż hasło' });
+      expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      await user.click(toggle);
+
+      expect(password).toHaveAttribute('type', 'text');
+      expect(screen.getByRole('button', { name: 'Ukryj hasło' })).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('przy rejestracji powtórzone hasło ma osobny przełącznik', async () => {
+      const { user } = renderModal('register');
+      await user.click(screen.getByRole('button', { name: 'Pokaż powtórzone hasło' }));
+      expect(screen.getByPlaceholderText('Powtórz hasło')).toHaveAttribute('type', 'text');
+      expect(screen.getByLabelText('Hasło')).toHaveAttribute('type', 'password');
+    });
+  });
+
   describe('zamykanie', () => {
     it('zamyka się przyciskiem i klawiszem Escape', async () => {
       const { user, onClose } = renderModal('login');

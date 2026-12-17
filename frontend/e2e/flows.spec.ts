@@ -52,8 +52,8 @@ test.describe('Logowanie', () => {
     await page.goto('/dashboard');
     await expect(page.getByRole('heading', { name: 'Moje podróże' })).toBeVisible();
 
-    // na telefonie przycisk „Wyloguj” ma samą ikonę (bez nazwy) – to jedyny przycisk w nagłówku listy podróży
-    await page.locator('header').getByRole('button').click();
+    // na telefonie przycisk ma samą ikonę, ale nazwę „Wyloguj” (aria-label) na każdej szerokości
+    await page.getByRole('button', { name: 'Wyloguj' }).click();
 
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Zaplanuj podróż.');

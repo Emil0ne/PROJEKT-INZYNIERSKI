@@ -210,7 +210,7 @@ export function AuthModal({ isOpen, onClose, initialMode, onSwitchMode, redirect
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         icon={<Lock />}
-                        rightSlot={<button type="button" onClick={() => setShowPassword(!showPassword)} className="text-stone-400 hover:text-zinc-700 transition-colors cursor-pointer">{showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}</button>}
+                        rightSlot={<button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Ukryj hasło' : 'Pokaż hasło'} aria-pressed={showPassword} className="text-stone-400 hover:text-zinc-700 transition-colors cursor-pointer">{showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}</button>}
                       />
                     )}
 
@@ -230,7 +230,7 @@ export function AuthModal({ isOpen, onClose, initialMode, onSwitchMode, redirect
                             onChange={(e) => setConfirmPassword(e.target.value)}
                             icon={<Lock />}
                             state={confirmPassword.length > 0 ? (validations.match ? 'success' : 'error') : 'default'}
-                            rightSlot={<button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} className="text-stone-400 hover:text-zinc-700 transition-colors cursor-pointer">{showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}</button>}
+                            rightSlot={<button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} aria-label={showConfirmPassword ? 'Ukryj powtórzone hasło' : 'Pokaż powtórzone hasło'} aria-pressed={showConfirmPassword} className="text-stone-400 hover:text-zinc-700 transition-colors cursor-pointer">{showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}</button>}
                           />
                         </div>
                         {confirmPassword.length > 0 && !validations.match && <p className="text-red-500 text-xs mt-1 px-1">Hasła nie są identyczne.</p>}

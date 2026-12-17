@@ -70,7 +70,8 @@ export function AppHeader({ backTo, title, subtitle, layout = 'page', actions }:
               {session?.demo && <span className="ml-1.5 text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-1.5 py-0.5" title="Logowanie demo – backend logowania nie jest podłączony">demo</span>}
             </span>
           </div>
-          <Button variant="ghost" size="sm" onClick={handleLogout} className="hover:text-red-600 hover:bg-red-50">
+          {/* na telefonie widać samą ikonę – nazwa dla czytników ekranu i podpowiedź */}
+          <Button variant="ghost" size="sm" onClick={handleLogout} aria-label="Wyloguj" title="Wyloguj" className="hover:text-red-600 hover:bg-red-50">
             <LogOut className="w-4 h-4" />
             <span className="hidden sm:block">Wyloguj</span>
           </Button>
