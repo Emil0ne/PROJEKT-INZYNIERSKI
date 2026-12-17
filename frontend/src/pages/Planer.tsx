@@ -763,6 +763,14 @@ function PlanerWorkspace({ trip, initialBudget, initialPacking, generationError 
     focusDay(tripDays.find(d => d.id === dayId));
   };
 
+  // Z osi czasu w Przeglądzie: otwórz plan dnia i pokaż wybrany punkt na mapie
+  const openItemInDay = (dayId: string, item: ScheduleItem) => {
+    setActiveSection(dayId);
+    setLastDayId(dayId);
+    setClickedMapPoint(null);
+    handleFocusOnMap(item.lat, item.lng);
+  };
+
   const selectSection = (section: PlanerSection) => {
     if (section !== 'plan') {
       setActiveSection(section);
@@ -955,6 +963,7 @@ function PlanerWorkspace({ trip, initialBudget, initialPacking, generationError 
                       packedItemsCount={packingItems.filter(i => i.packed).length}
                       days={tripDays}
                       onSelectDay={selectDay}
+                      onOpenItem={openItemInDay}
                       weather={weather}
                       isWeatherLoading={isWeatherLoading}
                       aiSummary={aiInfo?.summary}
