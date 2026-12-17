@@ -802,6 +802,9 @@ function PlanerWorkspace({ trip, initialBudget, initialPacking, generationError 
               variant={isAssistantOpen ? 'primary' : 'secondary'}
               size="sm"
               aria-pressed={isAssistantOpen}
+              // na telefonie widać samą ikonę – nazwa dla czytników ekranu i podpowiedź
+              aria-label="Asystent AI"
+              title="Asystent AI"
               onClick={() => setIsAssistantOpen(open => !open)}
             >
               <Sparkles className="w-4 h-4" />

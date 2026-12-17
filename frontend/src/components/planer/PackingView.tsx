@@ -26,6 +26,7 @@ export function PackingView({ items, onToggle, onDelete, onAdd, loadSuggestions 
   const [newItemText, setNewItemText] = useState('');
   const [suggestions, setSuggestions] = useState<PackingSuggestion[] | null>(null);
   const [isSuggesting, setIsSuggesting] = useState(false);
+  const [suggestError, setSuggestError] = useState(false);
 
   const packedCount = items.filter(i => i.packed).length;
   const percent = items.length > 0 ? Math.round((packedCount / items.length) * 100) : 0;
@@ -34,10 +35,13 @@ export function PackingView({ items, onToggle, onDelete, onAdd, loadSuggestions 
 
   const handleSuggest = async () => {
     setIsSuggesting(true);
+    setSuggestError(false);
     try {
       setSuggestions(await loadSuggestions());
     } catch {
-      setSuggestions([]);
+      // Błąd to nie to samo co „wszystko już na liście” – pokazujemy komunikat i możliwość ponowienia
+      setSuggestions(null);
+      setSuggestError(true);
     } finally {
       setIsSuggesting(false);
     }
@@ -104,9 +108,13 @@ export function PackingView({ items, onToggle, onDelete, onAdd, loadSuggestions 
             </div>
             {suggestions === null ? (
               <div className="border-y border-stone-200 py-3 px-1">
-                <p className="text-sm text-stone-500 mb-2.5">Lista dopasowana do pogody, kraju i Twoich planów.</p>
+                {suggestError ? (
+                  <p role="alert" className="text-sm text-red-600 mb-2.5">Nie udało się wczytać propozycji. Sprawdź połączenie i spróbuj ponownie.</p>
+                ) : (
+                  <p className="text-sm text-stone-500 mb-2.5">Lista dopasowana do pogody, kraju i Twoich planów.</p>
+                )}
                 <Button variant="secondary" size="sm" onClick={handleSuggest} disabled={isSuggesting}>
-                  {isSuggesting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />} Zaproponuj rzeczy
+                  {isSuggesting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />} {suggestError ? 'Spróbuj ponownie' : 'Zaproponuj rzeczy'}
                 </Button>
               </div>
             ) : openSuggestions.length > 0 ? (

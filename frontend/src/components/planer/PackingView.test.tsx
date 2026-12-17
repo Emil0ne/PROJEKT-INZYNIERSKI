@@ -177,15 +177,22 @@ describe('PackingView', () => {
       expect(screen.getByText('Wszystkie propozycje są już na liście.')).toBeInTheDocument();
     });
 
-    it('błąd wczytywania propozycji nie psuje widoku', async () => {
+    it('błąd wczytywania pokazuje komunikat (a nie „wszystko już na liście”) i pozwala spróbować ponownie', async () => {
       const user = userEvent.setup();
-      render(<Harness loadSuggestions={async () => { throw new Error('brak sieci'); }} />);
+      const loadSuggestions = vi.fn().mockRejectedValueOnce(new Error('brak sieci')).mockResolvedValueOnce(SUGGESTIONS);
+      render(<Harness loadSuggestions={loadSuggestions} />);
 
       await user.click(screen.getByRole('button', { name: /Zaproponuj rzeczy/ }));
 
-      expect(await screen.findByText('Gotowe zestawy')).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /Zaproponuj rzeczy/ })).not.toBeInTheDocument();
+      expect(await screen.findByRole('alert')).toHaveTextContent('Nie udało się wczytać propozycji');
+      expect(screen.queryByText('Wszystkie propozycje są już na liście.')).not.toBeInTheDocument();
       expect(screen.getByText('Paszport')).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: /Spróbuj ponownie/ }));
+
+      expect(await screen.findByText('Okulary przeciwsłoneczne')).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(loadSuggestions).toHaveBeenCalledTimes(2);
     });
   });
 });

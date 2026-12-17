@@ -206,8 +206,8 @@ test.describe('Planer podróży', () => {
   });
 
   test('asystent AI otwiera się jako panel mieszczący się w oknie', async ({ page }, testInfo) => {
-    // na telefonie przycisk Asystenta ma samą ikonę (bez nazwy) – rozpoznajemy go po aria-pressed
-    await page.locator('header button[aria-pressed]').click();
+    // na telefonie przycisk ma samą ikonę, ale nazwę „Asystent AI” (aria-label) na każdej szerokości
+    await page.getByRole('button', { name: 'Asystent AI' }).click();
 
     const drawer = page.getByRole('complementary', { name: 'Asystent AI' });
     await expect(drawer.getByRole('heading', { name: 'Asystent Logistyki' })).toBeVisible();
