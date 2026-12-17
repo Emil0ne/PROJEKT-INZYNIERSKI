@@ -11,7 +11,8 @@ import { countTripDays, generateTripDays } from '../lib/dates';
 import { centroid, distanceKm, routeLengthKm, sortByNearestNeighbor, type LatLng } from '../lib/geo';
 import { PROFILE_LABEL, chooseProfile, compareRoutes, fetchOptimalOrder } from '../lib/routing';
 import { retimeAfterReorder } from '../lib/schedule';
-import { geocodeAddress } from '../lib/geocoding';
+import { geocodeAddress, searchPlaces } from '../lib/geocoding';
+import { describePlanCheck, isValidCoordinate, maxDistanceForKind, medianCenter, validatePlanCoordinates, type PointLocator } from '../lib/planValidation';
 import {
   CURATED_CITIES,
   INTEREST_IDS,
@@ -22,6 +23,7 @@ import {
 } from '../mocks/attractions';
 import type { ScheduleItem, Trip, TripDay } from '../types/trip';
 import { isApiEnabled, postJson, setAiMode } from './apiClient';
+import { parseAiLocalInfo, type AiLocalInfo } from './tripAiInfo';
 
 export type TripPace = 'relaxed' | 'balanced' | 'intensive';
 
@@ -60,6 +62,11 @@ export interface GenerateTripPlanParams {
   /** Współrzędne celu – gdy brak, mock geokoduje `destination`. */
   lat?: number;
   lng?: number;
+  /**
+   * Rodzaj celu z wyszukiwarki ('city' | 'region' | 'country') – od niego zależy, jak daleko od celu
+   * mogą leżeć punkty planu. Nie jest wysyłany do backendu.
+   */
+  destinationKind?: string | null;
 }
 
 /** Wynik generowania planu: harmonogram + cel (podany albo dobrany przez AI) + lista rzeczy. */
@@ -71,6 +78,14 @@ export interface GeneratedTripPlan {
   lng: number;
   /** Propozycja AI (pole `packingList` z odpowiedzi backendu); w trybie demo pusta. */
   packingList: string[];
+  /** Krótki opis celu od AI (`destinationSummary`); w trybie demo pusty. */
+  summary: string;
+  /** Łączny koszt wyjazdu oszacowany przez AI (`totalEstimatedCost`); null, gdy brak. */
+  estimatedCost: number | null;
+  /** Informacje lokalne od AI (`localInfo`); null w trybie demo lub gdy model ich nie podał. */
+  localInfo: AiLocalInfo | null;
+  /** Uwagi po kontroli współrzędnych (poprawione / pominięte punkty) – do pokazania użytkownikowi. */
+  warnings: string[];
 }
 
 export interface AskTripAssistantParams {
@@ -336,7 +351,7 @@ async function generateTripPlanMock(params: GenerateTripPlanParams): Promise<Gen
       }),
     };
   });
-  return { days: plannedDays, destination, lat: center.lat, lng: center.lng, packingList: [] };
+  return { days: plannedDays, destination, lat: center.lat, lng: center.lng, packingList: [], summary: '', estimatedCost: null, localInfo: null, warnings: [] };
 }
 
 // --- askTripAssistant ---
@@ -514,8 +529,12 @@ interface BackendDay {
 interface BackendPlan {
   /** Cel podany przez użytkownika albo dobrany przez AI. */
   destination?: string;
+  destinationSummary?: string;
+  totalEstimatedCost?: number;
   days?: BackendDay[];
   packingList?: string[];
+  /** Trzy pola tekstowe: culture, law, averageCosts. */
+  localInfo?: unknown;
 }
 
 const normalizeTime = (raw: string | undefined): string =>
@@ -530,7 +549,8 @@ const mapBackendPlan = (plan: BackendPlan, params: GenerateTripPlanParams): Trip
   const days = baseDays.map((base, i) => {
     const src = backendDays.find((d) => d.dayNumber === base.dayNumber) ?? backendDays[i];
     const items: ScheduleItem[] = (src?.activities ?? [])
-      .filter((a) => Number.isFinite(a.latitude) && Number.isFinite(a.longitude) && !!a.title)
+      // Współrzędne poza zakresem albo (0, 0) to błąd modelu – taki punkt nie trafia na mapę
+      .filter((a) => isValidCoordinate(a.latitude, a.longitude) && typeof a.title === 'string' && a.title.trim() !== '')
       .map((a) => ({
         id: a.id || newItemId(),
         title: String(a.title),
@@ -547,13 +567,19 @@ const mapBackendPlan = (plan: BackendPlan, params: GenerateTripPlanParams): Trip
   return days;
 };
 
-/** Generuje plan podróży: z backendu (`POST /api/trips/generate`), a przy błędzie – z mocka. */
-/** Środek ciężkości punktów planu – współrzędne celu dobranego przez AI. */
-const planCenter = (days: TripDay[]): LatLng | null => {
-  const items = days.flatMap((d) => d.items);
-  return items.length > 0 ? centroid(items) : null;
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Sprawdzenie punktu w serwisie mapowym (Nominatim): nazwa punktu + miasto, z preferencją okolicy celu.
+ * Publiczny serwis dopuszcza ok. 1 zapytanie na sekundę – stąd krótka przerwa przed każdym.
+ */
+const locateNear = (cityName: string): PointLocator => async (title, near) => {
+  await pause(1100);
+  const results = await searchPlaces(`${title}, ${cityName}`, { limit: 1, bias: { lat: near.lat, lng: near.lng, delta: 0.5 } });
+  return results[0] ? { lat: results[0].lat, lng: results[0].lng } : null;
 };
 
+/** Generuje plan podróży: z backendu (`POST /api/trips/generate`), a przy błędzie – z mocka. */
 export async function generateTripPlan(params: GenerateTripPlanParams): Promise<GeneratedTripPlan> {
   if (!isApiEnabled) {
     setAiMode('demo');
@@ -562,10 +588,11 @@ export async function generateTripPlan(params: GenerateTripPlanParams): Promise<
   try {
     const budget = params.budget != null && params.budget > 0 ? params.budget : DEFAULT_TOTAL_BUDGET;
     const destination = params.destination?.trim() || undefined;
+    const { destinationKind, ...requestParams } = params;
     const plan = await postJson<BackendPlan>(
       '/api/trips/generate',
       {
-        ...params,
+        ...requestParams,
         destination,
         budget,
         durationDays: countTripDays(params.startDate, params.endDate),
@@ -579,12 +606,23 @@ export async function generateTripPlan(params: GenerateTripPlanParams): Promise<
       },
       60_000,
     );
-    const days = mapBackendPlan(plan, params);
+    const mapped = mapBackendPlan(plan, params);
     const name = destination ?? (plan.destination?.trim() || 'Proponowany kierunek');
-    // Cel dobrany przez AI nie ma współrzędnych w odpowiedzi – liczymy je z punktów planu
-    const known = params.lat != null && params.lng != null ? { lat: params.lat, lng: params.lng } : null;
-    const center = known ?? planCenter(days) ?? (await geocodeAddress(name).catch(() => null));
+    // Cel dobrany przez AI nie ma współrzędnych w odpowiedzi – pytamy serwis mapowy o nazwę celu,
+    // a gdy go nie zna, bierzemy medianę punktów planu (odporna na pojedynczy błędny punkt)
+    const known = isValidCoordinate(params.lat, params.lng) ? { lat: params.lat as number, lng: params.lng as number } : null;
+    const geocoded = known ? null : await geocodeAddress(name).catch(() => null);
+    const center = known ?? geocoded ?? medianCenter(mapped.flatMap((d) => d.items));
     if (!center) throw new Error('Nie udało się ustalić lokalizacji celu podróży.');
+
+    // Kontrola współrzędnych z AI: punkty daleko od celu sprawdzamy w serwisie mapowym
+    const kind = destinationKind ?? geocoded?.kind ?? null;
+    const { days, report } = await validatePlanCoordinates(mapped, center, {
+      maxKm: maxDistanceForKind(kind),
+      locate: locateNear(shortCityName(name)),
+    });
+    if (days.every((d) => d.items.length === 0)) throw new Error('Plan z backendu nie zawiera poprawnych lokalizacji.');
+
     setAiMode('backend');
     return {
       days,
@@ -592,6 +630,10 @@ export async function generateTripPlan(params: GenerateTripPlanParams): Promise<
       lat: center.lat,
       lng: center.lng,
       packingList: Array.isArray(plan.packingList) ? plan.packingList.filter((t): t is string => typeof t === 'string' && t.trim() !== '') : [],
+      summary: typeof plan.destinationSummary === 'string' ? plan.destinationSummary.trim() : '',
+      estimatedCost: Number.isFinite(plan.totalEstimatedCost) && Number(plan.totalEstimatedCost) > 0 ? Math.round(Number(plan.totalEstimatedCost)) : null,
+      localInfo: parseAiLocalInfo(plan.localInfo),
+      warnings: describePlanCheck(report),
     };
   } catch (err) {
     console.warn('[assistantApi] Backend generate nie powiódł się – używam mocka:', err);
@@ -600,10 +642,15 @@ export async function generateTripPlan(params: GenerateTripPlanParams): Promise<
   }
 }
 
-const sanitizeItems = (raw: unknown): ScheduleItem[] | undefined => {
+/**
+ * Punkty z odpowiedzi asystenta: tylko z poprawnymi współrzędnymi. Dla nowych propozycji (`near`)
+ * dodatkowo odrzucamy miejsca leżące za daleko od celu podróży.
+ */
+const sanitizeItems = (raw: unknown, near?: { center: LatLng; maxKm: number }): ScheduleItem[] | undefined => {
   if (!Array.isArray(raw)) return undefined;
   return (raw as Partial<ScheduleItem>[])
-    .filter((i) => !!i && Number.isFinite(i.lat) && Number.isFinite(i.lng) && typeof i.title === 'string')
+    .filter((i) => !!i && isValidCoordinate(i.lat, i.lng) && typeof i.title === 'string')
+    .filter((i) => !near || distanceKm(near.center, { lat: Number(i.lat), lng: Number(i.lng) }) <= near.maxKm)
     .map((i) => ({
       id: i.id || newItemId(),
       title: String(i.title),
@@ -627,7 +674,11 @@ export async function askTripAssistant(params: AskTripAssistantParams): Promise<
     setAiMode('backend');
     return {
       message: res.message,
-      suggestedItems: sanitizeItems(res.suggestedItems),
+      suggestedItems: sanitizeItems(res.suggestedItems, {
+        center: { lat: params.trip.lat, lng: params.trip.lng },
+        // przybliżenie mapy mówi, czy cel to miasto, region czy kraj (zob. zoomForKind)
+        maxKm: maxDistanceForKind(params.trip.zoom <= 5 ? 'country' : params.trip.zoom <= 8 ? 'region' : 'city'),
+      }),
       reorderedDayItems: sanitizeItems(res.reorderedDayItems),
     };
   } catch (err) {
