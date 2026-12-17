@@ -1,4 +1,4 @@
-import { CalendarDays, Wallet, MapPin, Luggage, ChevronRight, Plane, Hotel, Car, Shield, Bus, Tag } from 'lucide-react';
+import { CalendarDays, Wallet, MapPin, Luggage, ChevronRight, Plane, Hotel, Car, Shield, Bus, Tag, Sparkles } from 'lucide-react';
 import type { BudgetCategory, BudgetItem } from '../types/budget';
 import type { ScheduleItem, TripDay } from '../types/trip';
 import { calculateBudgetSummary } from '../lib/budget';
@@ -27,6 +27,8 @@ interface OverviewViewProps {
   /** Pogoda dni podróży (Open-Meteo), gdy dostępna. */
   weather?: TripWeather | null;
   isWeatherLoading?: boolean;
+  /** Krótki opis celu od asystenta AI (gdy plan był generowany). */
+  aiSummary?: string;
 }
 
 const CATEGORY_ICONS: Partial<Record<BudgetCategory, React.ReactNode>> = {
@@ -69,6 +71,7 @@ export function OverviewView({
   onSelectDay,
   weather = null,
   isWeatherLoading = false,
+  aiSummary,
 }: OverviewViewProps) {
   const { totalSpent, remaining: remainingBudget, percentage } = calculateBudgetSummary(totalBudget, customItems, scheduleItems);
   const packedPercent = packingItemsCount > 0 ? Math.round((packedItemsCount / packingItemsCount) * 100) : 0;
@@ -80,6 +83,16 @@ export function OverviewView({
         <h2 className="text-lg font-semibold tracking-tight text-zinc-900">Przegląd wyjazdu</h2>
         <p className="text-sm text-stone-500 flex items-center gap-1.5 mt-0.5"><MapPin className="w-3.5 h-3.5" /> {destination}</p>
       </div>
+
+      {aiSummary && (
+        <section aria-label="Opis od asystenta AI" className="flex gap-3 p-3.5 bg-emerald-50/70 border border-emerald-100 rounded-xl">
+          <Sparkles className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-emerald-800 mb-1">Opis od asystenta AI</h3>
+            <p className="text-sm text-stone-700 leading-relaxed">{aiSummary}</p>
+          </div>
+        </section>
+      )}
 
       {/* KPI bar */}
       <div className="grid grid-cols-2 lg:grid-cols-4 divide-x divide-stone-200 border-y border-stone-200 [&>*:nth-child(n+3)]:max-lg:border-t [&>*:nth-child(n+3)]:max-lg:border-stone-200">

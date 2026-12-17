@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useLocation, useNavigate, Navigate, Link } from 'react-router-dom';
-import { MapPin, Search, Loader2, Plus, Sparkles, Check, CloudOff } from 'lucide-react';
+import { MapPin, Search, Loader2, Plus, Sparkles, Check, CloudOff, Info, TriangleAlert, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 // DND-KIT IMPORTS
@@ -15,7 +15,7 @@ import { DayScheduleView } from '../components/planer/DayScheduleView';
 import { estimateLeg, estimateStay, formatTime, parseTime, retimeAfterReorder } from '../lib/schedule';
 import { chooseProfile, type RouteMode } from '../lib/routing';
 import { PackingView } from '../components/planer/PackingView';
-import { Button, Input, SheetHandle, cx } from '../components/ui';
+import { Button, IconButton, Input, SheetHandle, cx } from '../components/ui';
 import { SHEET_HEIGHT, useBottomSheet } from '../hooks/useBottomSheet';
 import { LAYER } from '../lib/layers';
 import { OverviewView } from './OverviewView';
@@ -28,6 +28,8 @@ import { useStreetRoute } from '../hooks/useStreetRoute';
 import { useRouteMode } from '../hooks/useRouteMode';
 import type { MapPoi } from '../lib/mapPoi';
 import { suggestPackingItems } from '../services/tripInfoApi';
+import { getTripAiInfo, saveTripAiInfo } from '../services/tripAiInfo';
+import { planBudgetOverrun } from '../lib/budget';
 import { createTrip, getPackingItems, getTrip, getTripBudget, savePackingItems, saveTripBudget, saveTripDays } from '../services/tripsApi';
 import { ApiError } from '../services/apiClient';
 import { combineSaveStatus, useAutoSave, type SaveStatus } from '../hooks/useAutoSave';
@@ -35,7 +37,7 @@ import { DEFAULT_CENTER, DEFAULT_CURRENCY, DEFAULT_PIN_COLOR, DEFAULT_TOTAL_BUDG
 import { generateTripDays } from '../lib/dates';
 import { newId } from '../lib/ids';
 import { biasDeltaForZoom, geocodeAddress, reverseGeocode, searchPlaces, zoomForKind } from '../lib/geocoding';
-import { TRANSPORT_OPTIONS, generateTripPlan } from '../services/assistantApi';
+import { TRANSPORT_OPTIONS, generateTripPlan, type GeneratedTripPlan } from '../services/assistantApi';
 import type { BudgetItem, TripBudget } from '../types/budget';
 import type { ClickedPoint, GeocodedPlace, Place } from '../types/place';
 import type { PackingItem, ScheduleItem, Trip, TripDay } from '../types/trip';
@@ -54,6 +56,10 @@ interface TripPreferences {
 interface CreatedTripState {
   generationError?: string;
   preferences?: TripPreferences;
+  /** Uwagi po kontroli współrzędnych z AI (poprawione / pominięte punkty). */
+  notices?: string[];
+  /** true – plan tej podróży wygenerowało AI (sprawdzamy wtedy, czy mieści się w budżecie). */
+  aiGenerated?: boolean;
 }
 
 interface LoadedTrip {
@@ -160,6 +166,8 @@ function TripLoader({ tripId }: { tripId: string }) {
       initialPacking={result.data.packing}
       generationError={created.generationError}
       preferences={created.preferences}
+      notices={created.notices}
+      aiGenerated={created.aiGenerated}
     />
   );
 }
@@ -168,6 +176,8 @@ interface CreationResult {
   trip: Trip;
   generationError: string;
   preferences: TripPreferences;
+  notices: string[];
+  aiGenerated: boolean;
 }
 
 // Zabezpieczenie przed podwójnym utworzeniem podróży (StrictMode uruchamia efekty dwukrotnie).
@@ -199,6 +209,7 @@ async function createTripFromSearch(search: string): Promise<CreationResult> {
   let days = generateTripDays(startDate, endDate);
   let generationError = '';
   let packingList: string[] = [];
+  let aiPlan: GeneratedTripPlan | null = null;
   if (params.get('ai') === '1') {
     try {
       const plan = await generateTripPlan({
@@ -215,7 +226,9 @@ async function createTripFromSearch(search: string): Promise<CreationResult> {
         notes: params.get('notes') ?? undefined,
         lat: suggestDestination ? undefined : lat,
         lng: suggestDestination ? undefined : lng,
+        destinationKind: suggestDestination ? null : params.get('kind'),
       });
+      aiPlan = plan;
       days = plan.days;
       destination = plan.destination;
       [lat, lng] = [plan.lat, plan.lng];
@@ -247,7 +260,15 @@ async function createTripFromSearch(search: string): Promise<CreationResult> {
   if (packingList.length > 0) {
     await savePackingItems(trip.id, packingList.map(text => ({ id: newId('p'), text, packed: false }))).catch(() => undefined);
   }
-  return { trip, generationError, preferences };
+  // Treści z AI, których backend nie zapisuje przy podróży: opis celu, szacowany koszt, informacje lokalne
+  if (aiPlan) {
+    saveTripAiInfo(trip.id, {
+      summary: aiPlan.summary || undefined,
+      estimatedCost: aiPlan.estimatedCost ?? undefined,
+      localInfo: aiPlan.localInfo ?? undefined,
+    });
+  }
+  return { trip, generationError, preferences, notices: aiPlan?.warnings ?? [], aiGenerated: aiPlan !== null };
 }
 
 function NewTripCreator({ search }: { search: string }) {
@@ -266,9 +287,14 @@ function NewTripCreator({ search }: { search: string }) {
       creation.finally(() => setTimeout(() => creations.delete(search), 5000));
     }
     creation
-      .then(({ trip, generationError, preferences }) => {
+      .then(({ trip, generationError, preferences, notices, aiGenerated }) => {
         if (cancelled) return;
-        const state: CreatedTripState = { generationError: generationError || undefined, preferences };
+        const state: CreatedTripState = {
+          generationError: generationError || undefined,
+          preferences,
+          notices: notices.length > 0 ? notices : undefined,
+          aiGenerated: aiGenerated || undefined,
+        };
         navigate(`/planer/${encodeURIComponent(trip.id)}`, { replace: true, state });
       })
       .catch((err: unknown) => {
@@ -336,9 +362,13 @@ interface PlanerWorkspaceProps {
   initialPacking: PackingItem[];
   generationError?: string;
   preferences?: TripPreferences;
+  notices?: string[];
+  aiGenerated?: boolean;
 }
 
-function PlanerWorkspace({ trip, initialBudget, initialPacking, generationError = '', preferences }: PlanerWorkspaceProps) {
+const NO_NOTICES: string[] = [];
+
+function PlanerWorkspace({ trip, initialBudget, initialPacking, generationError = '', preferences, notices = NO_NOTICES, aiGenerated = false }: PlanerWorkspaceProps) {
   const tripDestination = trip.location;
   const tripTitle = trip.title;
   const currency = initialBudget.currency || trip.currency || DEFAULT_CURRENCY;
@@ -374,6 +404,21 @@ function PlanerWorkspace({ trip, initialBudget, initialPacking, generationError 
 
   const [isAssistantOpen, setIsAssistantOpen] = useState(false);
   const sheet = useBottomSheet('half');
+
+  // Treści z AI zapamiętane przy tej podróży (opis celu, szacowany koszt)
+  const [aiInfo] = useState(() => getTripAiInfo(trip.id));
+  // Komunikaty po wygenerowaniu planu: uwagi z kontroli współrzędnych i przekroczenie budżetu
+  const [openNotices, setOpenNotices] = useState(notices);
+  const [budgetOverrun, setBudgetOverrun] = useState(() =>
+    aiGenerated ? planBudgetOverrun(initialBudget.totalBudget, trip.days.flatMap(d => d.items), aiInfo?.estimatedCost) : null,
+  );
+  const [assistantDraft, setAssistantDraft] = useState<{ id: number; text: string } | null>(null);
+  const askForCheaperPlan = () => {
+    if (!budgetOverrun) return;
+    setAssistantDraft({ id: Date.now(), text: `Plan przekracza budżet o ${budgetOverrun.over} ${currency}. Zaproponuj tańsze zamienniki dla tego dnia.` });
+    setIsAssistantOpen(true);
+    setBudgetOverrun(null);
+  };
 
   const [placeQuery, setPlaceQuery] = useState('');
   const [placeResults, setPlaceResults] = useState<GeocodedPlace[]>([]);
@@ -857,6 +902,36 @@ function PlanerWorkspace({ trip, initialBudget, initialPacking, generationError 
             )}
 
             <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 pb-4 pt-2">
+              {/* Komunikaty po wygenerowaniu planu przez AI – przewijają się razem z treścią panelu */}
+              {budgetOverrun && (
+                <div role="alert" className="mb-3 p-3 text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-xl">
+                  <div className="flex items-start gap-2">
+                    <TriangleAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <p className="flex-1 min-w-0">
+                      Plan od AI kosztuje ok. <strong className="font-semibold tabular-nums">{budgetOverrun.planned} {currency}</strong> – o{' '}
+                      <strong className="font-semibold tabular-nums">{budgetOverrun.over} {currency}</strong> więcej niż budżet ({initialBudget.totalBudget} {currency}).
+                    </p>
+                    <IconButton label="Zamknij ostrzeżenie o budżecie" onClick={() => setBudgetOverrun(null)} className="-m-1"><X className="w-4 h-4" /></IconButton>
+                  </div>
+                  <Button variant="secondary" size="sm" onClick={askForCheaperPlan} className="mt-2.5">
+                    <Sparkles className="w-3.5 h-3.5" /> Zapytaj asystenta o tańszy plan
+                  </Button>
+                </div>
+              )}
+
+              {openNotices.length > 0 && (
+                <div role="status" className="mb-3 p-3 text-sm text-sky-900 bg-sky-50 border border-sky-200 rounded-xl">
+                  <div className="flex items-start gap-2">
+                    <Info className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
+                    <div className="flex-1 min-w-0 space-y-1">
+                      <p className="font-semibold">Sprawdziliśmy lokalizacje z planu AI</p>
+                      {openNotices.map(note => <p key={note}>{note}</p>)}
+                    </div>
+                    <IconButton label="Zamknij uwagi o lokalizacjach" onClick={() => setOpenNotices(NO_NOTICES)} className="-m-1"><X className="w-4 h-4" /></IconButton>
+                  </div>
+                </div>
+              )}
+
               <AnimatePresence mode="wait">
                 <motion.div
                   key={activeSection}
@@ -882,9 +957,10 @@ function PlanerWorkspace({ trip, initialBudget, initialPacking, generationError 
                       onSelectDay={selectDay}
                       weather={weather}
                       isWeatherLoading={isWeatherLoading}
+                      aiSummary={aiInfo?.summary}
                     />
                   ) : activeSection === 'local-info' ? (
-                    <LocalInfoView destination={tripDestination} countryCode={countryCode} timeZone={weather?.timezone} travelDate={startDate} />
+                    <LocalInfoView destination={tripDestination} tripId={tripId} countryCode={countryCode} timeZone={weather?.timezone} travelDate={startDate} />
                   ) : activeSection === 'flights-hotel' ? (
                     <FlightsAndHotelView customItems={customBudgetItems} setCustomItems={setCustomBudgetItems} currency={currency} />
                   ) : activeSection === 'budget' ? (
@@ -923,6 +999,7 @@ function PlanerWorkspace({ trip, initialBudget, initialPacking, generationError 
             activeDay={currentDay}
             onApplyReorder={applyReorderedItems}
             onAddItems={addItemsToDay}
+            draft={assistantDraft}
           />
         </div>
       </DndContext>

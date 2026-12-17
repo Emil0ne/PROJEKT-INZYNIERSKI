@@ -540,17 +540,23 @@ interface BackendPlan {
 const normalizeTime = (raw: string | undefined): string =>
   raw && /^\d{1,2}:\d{2}/.test(raw) ? formatTime(parseTime(raw)) : '12:00';
 
-/** Mapuje odpowiedź `TripPlanResponseDto` na `TripDay[]` (id, kolory i daty uzupełnia frontend). */
-const mapBackendPlan = (plan: BackendPlan, params: GenerateTripPlanParams): TripDay[] => {
+/**
+ * Mapuje odpowiedź `TripPlanResponseDto` na `TripDay[]` (id, kolory i daty uzupełnia frontend).
+ * `dropped` – tytuły punktów odrzuconych z powodu niepoprawnych współrzędnych.
+ */
+const mapBackendPlan = (plan: BackendPlan, params: GenerateTripPlanParams): { days: TripDay[]; dropped: string[] } => {
   const baseDays = generateTripDays(params.startDate, params.endDate);
   if (baseDays.length === 0) throw new Error('Nieprawidłowy zakres dat podróży.');
   const backendDays = Array.isArray(plan.days) ? plan.days : [];
+  const dropped: string[] = [];
 
   const days = baseDays.map((base, i) => {
     const src = backendDays.find((d) => d.dayNumber === base.dayNumber) ?? backendDays[i];
-    const items: ScheduleItem[] = (src?.activities ?? [])
-      // Współrzędne poza zakresem albo (0, 0) to błąd modelu – taki punkt nie trafia na mapę
-      .filter((a) => isValidCoordinate(a.latitude, a.longitude) && typeof a.title === 'string' && a.title.trim() !== '')
+    const named = (src?.activities ?? []).filter((a) => typeof a.title === 'string' && a.title.trim() !== '');
+    // Współrzędne poza zakresem albo (0, 0) to błąd modelu – taki punkt nie trafia na mapę
+    dropped.push(...named.filter((a) => !isValidCoordinate(a.latitude, a.longitude)).map((a) => String(a.title)));
+    const items: ScheduleItem[] = named
+      .filter((a) => isValidCoordinate(a.latitude, a.longitude))
       .map((a) => ({
         id: a.id || newItemId(),
         title: String(a.title),
@@ -564,7 +570,7 @@ const mapBackendPlan = (plan: BackendPlan, params: GenerateTripPlanParams): Trip
   });
 
   if (days.every((d) => d.items.length === 0)) throw new Error('Backend zwrócił pusty plan.');
-  return days;
+  return { days, dropped };
 };
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -606,7 +612,7 @@ export async function generateTripPlan(params: GenerateTripPlanParams): Promise<
       },
       60_000,
     );
-    const mapped = mapBackendPlan(plan, params);
+    const { days: mapped, dropped } = mapBackendPlan(plan, params);
     const name = destination ?? (plan.destination?.trim() || 'Proponowany kierunek');
     // Cel dobrany przez AI nie ma współrzędnych w odpowiedzi – pytamy serwis mapowy o nazwę celu,
     // a gdy go nie zna, bierzemy medianę punktów planu (odporna na pojedynczy błędny punkt)
@@ -633,7 +639,7 @@ export async function generateTripPlan(params: GenerateTripPlanParams): Promise<
       summary: typeof plan.destinationSummary === 'string' ? plan.destinationSummary.trim() : '',
       estimatedCost: Number.isFinite(plan.totalEstimatedCost) && Number(plan.totalEstimatedCost) > 0 ? Math.round(Number(plan.totalEstimatedCost)) : null,
       localInfo: parseAiLocalInfo(plan.localInfo),
-      warnings: describePlanCheck(report),
+      warnings: describePlanCheck({ ...report, removed: [...dropped, ...report.removed] }),
     };
   } catch (err) {
     console.warn('[assistantApi] Backend generate nie powiódł się – używam mocka:', err);

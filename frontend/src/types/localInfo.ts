@@ -25,6 +25,8 @@ export interface LocalInfo {
   culture: string[];
   law: string[];
   averageCosts: AverageCost[];
+  /** Opis kosztów wolnym tekstem (z AI) – gdy model nie podał cen w postaci listy. */
+  costsNote?: string;
 }
 
 /** Propozycja rzeczy do spakowania wraz z uzasadnieniem (pogoda, kraj, zainteresowania…). */

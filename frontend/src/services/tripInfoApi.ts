@@ -1,14 +1,17 @@
 /**
  * Informacje lokalne (kultura, przepisy, ceny) i sugestie listy rzeczy do spakowania.
  *
- * Backend nie ma jeszcze tych danych – docelowo generuje je LLM (Structured Outputs) i cache'uje
- * per kraj (np. `GET /api/local-info/{kod}` lub pole `localInfo` w odpowiedzi `/api/trips/generate`).
- * Do tego czasu działa mock: dane demo dla kilku krajów, a dla pozostałych ogólne wskazówki.
+ * Kolejność źródeł informacji lokalnych:
+ *  1. treść z AI – pole `localInfo` z odpowiedzi `/api/trips/generate`, zapamiętana przy podróży
+ *     (zob. `tripAiInfo.ts`),
+ *  2. dane demo dla kilku krajów,
+ *  3. ogólne wskazówki.
  * Sygnatury są asynchroniczne, żeby podmiana na wywołanie API nie zmieniała komponentów.
  */
 import type { TripWeather } from '../lib/weather';
 import { findCountryDemoInfo } from '../mocks/localInfo';
 import type { LocalInfo, PackingSuggestion } from '../types/localInfo';
+import { getTripAiInfo } from './tripAiInfo';
 
 const GENERIC_LOCAL_INFO: LocalInfo = {
   source: 'generic',
@@ -17,11 +20,26 @@ const GENERIC_LOCAL_INFO: LocalInfo = {
   averageCosts: [],
 };
 
-/** Informacje lokalne o kraju celu podróży. */
-export async function getLocalInfo(countryCode: string | null, destination: string): Promise<LocalInfo> {
-  const info = findCountryDemoInfo(countryCode, destination);
-  if (!info) return GENERIC_LOCAL_INFO;
-  return { source: 'demo', culture: info.culture, law: info.law, averageCosts: info.averageCosts };
+/**
+ * Informacje lokalne o kraju celu podróży. Gdy podano `tripId` i plan tej podróży wygenerowało AI,
+ * pierwszeństwo ma treść od modelu; brakujące w niej części uzupełniają dane demo / ogólne.
+ */
+export async function getLocalInfo(countryCode: string | null, destination: string, tripId?: string): Promise<LocalInfo> {
+  const demo = findCountryDemoInfo(countryCode, destination);
+  const fallback: LocalInfo = demo
+    ? { source: 'demo', culture: demo.culture, law: demo.law, averageCosts: demo.averageCosts }
+    : GENERIC_LOCAL_INFO;
+
+  const ai = tripId ? getTripAiInfo(tripId)?.localInfo : null;
+  if (!ai) return fallback;
+  return {
+    source: 'ai',
+    culture: ai.culture.length > 0 ? ai.culture : fallback.culture,
+    law: ai.law.length > 0 ? ai.law : fallback.law,
+    // Ceny w postaci listy model podaje tekstem – listę z danych demo pokazujemy tylko, gdy tekstu brak
+    averageCosts: ai.costsNote ? [] : fallback.averageCosts,
+    costsNote: ai.costsNote || undefined,
+  };
 }
 
 export interface SuggestPackingParams {
