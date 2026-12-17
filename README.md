@@ -6,17 +6,20 @@ Schemat bazy i dane demo są zdefiniowane w kodzie (EF Core, code-first) w proje
 `backend/TravelAssistant.Data` – migracje to jedno źródło prawdy o strukturze bazy.
 
 ```bash
-cp .env.example .env                                              # uzupełnij hasło
-docker compose up -d postgres                                     # pusty PostgreSQL 16
-dotnet tool restore                                               # narzędzie dotnet-ef (raz)
-dotnet ef database update --project backend/TravelAssistant.Data  # tabele + dane demo
+cp .env.example .env                                   # uzupełnij hasło
+docker compose up -d postgres                          # PostgreSQL 16
+dotnet run --project backend/TravelAssistant.DbTool    # migracje + dane demo (3 podróże jak we froncie)
 ```
 
-- Nowa zmiana w encjach → `dotnet ef migrations add NazwaZmiany --project backend/TravelAssistant.Data`
-- Reset bazy od zera: `docker compose down -v && docker compose up -d`, potem znowu `database update`
-- Hasło inne niż w `.env.example`? Ustaw zmienną `ConnectionStrings__Default` przed komendami `dotnet ef`
-- Konto demo: `demo@travel.local` / `haslo123` (hash bcrypt)
-- Podpięcie w API (`Program.cs`): `builder.Services.AddTravelAssistantData(builder.Configuration.GetConnectionString("Default")!);`
+- Konto demo: `demo@travel.local` / `haslo123` (hash bcrypt); przywrócenie danych demo: `dotnet run --project backend/TravelAssistant.DbTool -- --reset-demo`
+- Nowa zmiana w encjach → `dotnet tool restore` (raz), potem `dotnet ef migrations add NazwaZmiany --project backend/TravelAssistant.Data`
+- Reset bazy od zera: `docker compose down -v && docker compose up -d postgres`, potem znowu DbTool
+- Hasło inne niż w `.env.example`? Ustaw zmienną `ConnectionStrings__Default`
+- Testy warstwy danych (xUnit, osobna baza): `dotnet test backend/TravelAssistant.Data.Tests`
+- Podpięcie w API (`Program.cs`):
+  `builder.Services.AddTravelAssistantData(builder.Configuration.GetConnectionString("Default")!);`
+  oraz po `builder.Build()`: `await app.Services.InitializeDatabaseAsync(seedDemoData: app.Environment.IsDevelopment());`
+- Opis tabel, procedur zapisu/odczytu i diagram ERD: [`docs/baza-danych.md`](docs/baza-danych.md)
 
 ## Cały stack w Dockerze (baza + API)
 

@@ -36,7 +36,7 @@ jobs:
   # Baza danych: czysty PostgreSQL 16 + migracje EF Core
   # ------------------------------------------------------------------
   database:
-    name: Baza danych (migracje EF Core)
+    name: Baza danych (migracje, dane demo, test SQL)
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -69,26 +69,40 @@ jobs:
       - name: Czy migracje są aktualne względem modelu?
         run: dotnet ef migrations has-pending-model-changes --project backend/TravelAssistant.Data
 
-      - name: Zastosuj migracje na czystej bazie
-        run: dotnet ef database update --project backend/TravelAssistant.Data
+      - name: Migracje i dane demo (TravelAssistant.DbTool)
+        run: dotnet run --project backend/TravelAssistant.DbTool
 
-      - name: Sprawdź tabele i dane demo
+      - name: Test bazy (tests/db/test_bazy.sql)
         run: |
-          psql -c "\dt"
-          TABLES=$(psql -tAc "select count(*) from information_schema.tables where table_schema='public' and table_name <> '__EFMigrationsHistory'")
-          TRIPS=$(psql -tAc "select count(*) from trip_plans")
-          echo "Tabele: $TABLES, podróże w seedzie: $TRIPS"
-          test "$TABLES" -ge 6
-          test "$TRIPS" -ge 1
+          psql -f tests/db/test_bazy.sql | tee wynik_testu.txt
+          if grep -q "❌" wynik_testu.txt; then echo "Test bazy: są błędy"; exit 1; fi
+          grep -q "testów zaliczonych" wynik_testu.txt
 
   # ------------------------------------------------------------------
   # Backend .NET 8
   # ------------------------------------------------------------------
   backend:
-    name: Backend (.NET 8 build)
+    name: Backend (.NET 8 build + testy)
     runs-on: ubuntu-latest
     needs: detect
     if: needs.detect.outputs.backend == 'true'
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: travel_assistant_tests
+          POSTGRES_USER: ci_user
+          POSTGRES_PASSWORD: ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci_user -d travel_assistant_tests"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Testy integracyjne warstwy danych (TravelAssistant.Data.Tests) tworzą bazę z migracji
+      ConnectionStrings__Tests: Host=localhost;Port=5432;Database=travel_assistant_tests;Username=ci_user;Password=ci_password
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -104,7 +118,7 @@ jobs:
         run: |
           TESTS=$(find backend tests -name '*Tests.csproj' 2>/dev/null || true)
           if [ -z "$TESTS" ]; then echo "Brak projektów testowych - pomijam"; exit 0; fi
-          for p in $TESTS; do dotnet test "$p" -c Release; done
+          for p in $TESTS; do dotnet test "$p" -c Release --logger "console;verbosity=normal"; done
 
   # ------------------------------------------------------------------
   # Frontend React + TypeScript

@@ -18,6 +18,7 @@ public class User : IHasUpdatedAt
 
     public ICollection<TripRequest> TripRequests { get; set; } = new List<TripRequest>();
     public ICollection<TripPlan> TripPlans { get; set; } = new List<TripPlan>();
+    public ICollection<VisitedPlace> VisitedPlaces { get; set; } = new List<VisitedPlace>();
 }
 
 /// <summary>Parametry wpisane w kreatorze AI (tabela trip_requests).</summary>
@@ -72,6 +73,12 @@ public class TripPlan : IHasUpdatedAt
     public string? Summary { get; set; }
     /// <summary>Surowa odpowiedź modelu w formacie JSON (kolumna jsonb).</summary>
     public string? RawLlmResponse { get; set; }
+    /// <summary>Informacje lokalne z AI (culture / law / averageCosts) w formacie JSON (kolumna jsonb).</summary>
+    public string? LocalInfo { get; set; }
+    /// <summary>Model AI, który wygenerował plan, np. gpt-4o-mini.</summary>
+    public string? Model { get; set; }
+    /// <summary>Czas generowania planu w milisekundach.</summary>
+    public int? GenerationMs { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
@@ -80,6 +87,7 @@ public class TripPlan : IHasUpdatedAt
     public TripRequest? TripRequest { get; set; }
     public ICollection<TripDay> Days { get; set; } = new List<TripDay>();
     public ICollection<PackingListItem> PackingItems { get; set; } = new List<PackingListItem>();
+    public ICollection<BudgetItem> BudgetItems { get; set; } = new List<BudgetItem>();
 }
 
 /// <summary>Dzień podróży (tabela trip_days). Title = customTitle we froncie.</summary>
@@ -131,4 +139,70 @@ public class PackingListItem
     public int OrderIndex { get; set; }
 
     public TripPlan TripPlan { get; set; } = null!;
+}
+
+/// <summary>
+/// Koszt stały wyjazdu (tabela budget_items) – widoki Budżet oraz Loty i nocleg.
+/// Front: fixedExpenses[] = { id, title, category, cost, currency }.
+/// </summary>
+public class BudgetItem
+{
+    public Guid Id { get; set; }
+    public Guid TripPlanId { get; set; }
+    public string Title { get; set; } = null!;
+    /// <summary>Loty | Hotel | Wynajem auta | Ubezpieczenie | Transport | Jedzenie | Atrakcje | Inne</summary>
+    public string Category { get; set; } = "Inne";
+    public decimal Cost { get; set; }
+    public string Currency { get; set; } = "PLN";
+    // Opcjonalne szczegóły lotu / noclegu
+    public string? FromAirport { get; set; }
+    public string? ToAirport { get; set; }
+    public DateOnly? CheckIn { get; set; }
+    public DateOnly? CheckOut { get; set; }
+    public string? BookingRef { get; set; }
+    public int OrderIndex { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public TripPlan TripPlan { get; set; } = null!;
+}
+
+/// <summary>Miejsce odwiedzone przez użytkownika – mapa w Dashboardzie (tabela visited_places).</summary>
+public class VisitedPlace
+{
+    public Guid Id { get; set; }
+    public Guid UserId { get; set; }
+    public string Name { get; set; } = null!;
+    public string? DisplayName { get; set; }
+    /// <summary>Kod kraju ISO 3166-1 alfa-2, np. PL.</summary>
+    public string? CountryCode { get; set; }
+    /// <summary>city | region | country | other</summary>
+    public string Kind { get; set; } = "city";
+    public double Lat { get; set; }
+    public double Lng { get; set; }
+    /// <summary>Kolor pinezki w formacie HEX.</summary>
+    public string? Color { get; set; }
+    public DateTimeOffset VisitedAt { get; set; }
+
+    public User User { get; set; } = null!;
+}
+
+/// <summary>
+/// Bufor danych o kraju z REST Countries (tabela country_info) – każdy kraj pobierany z zewnętrznego API raz,
+/// potem czytany z bazy (limit darmowego planu: 1000 zapytań/mies.). Widok „Informacje lokalne”.
+/// </summary>
+public class CountryInfo
+{
+    /// <summary>Kod ISO 3166-1 alfa-2, np. JP (klucz główny).</summary>
+    public string Code { get; set; } = null!;
+    public string Name { get; set; } = null!;
+    public string? FlagUrl { get; set; }
+    public string? Capital { get; set; }
+    public string[] Languages { get; set; } = Array.Empty<string>();
+    /// <summary>Lista walut [{ code, name }] w formacie JSON (kolumna jsonb).</summary>
+    public string Currencies { get; set; } = "[]";
+    /// <summary>left | right</summary>
+    public string? DrivingSide { get; set; }
+    public string[] Timezones { get; set; } = Array.Empty<string>();
+    /// <summary>Kiedy dane pobrano z REST Countries (do odświeżania po czasie).</summary>
+    public DateTimeOffset FetchedAt { get; set; }
 }
