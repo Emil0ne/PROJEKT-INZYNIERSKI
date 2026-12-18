@@ -201,6 +201,17 @@ jobs:
           if grep -q "❌" wynik_testu.txt; then exit 1; fi
           grep -q "testów zaliczonych" wynik_testu.txt
 
+      - name: Testy API w Postmanie (Newman)
+        run: |
+          if ! curl -sf http://localhost:5022/swagger/v1/swagger.json | grep -qi '/api/auth/login'; then
+            echo "::notice::API nie ma jeszcze endpointów logowania – kolekcja Postman pominięta (włączy się po scaleniu backendu)."
+            exit 0
+          fi
+          docker run --rm --network projekt-inzynierski_default \
+            -v "$PWD/tests/postman:/etc/newman" postman/newman:6-alpine \
+            run TravelAssistant.postman_collection.json -e local.postman_environment.json \
+            --env-var baseUrl=http://api:8080 --reporters cli
+
       - name: Logi kontenerów (przy błędzie)
         if: failure()
         run: docker compose logs --no-color

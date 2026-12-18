@@ -55,4 +55,6 @@ Plik `.github/workflows/ci.yml` uruchamia się przy każdym Pull Requeście i pu
 - **Baza danych** – czysty PostgreSQL 16, kontrola zgodności modelu z migracjami, migracje + dane demo (DbTool), test SQL `tests/db/test_bazy.sql`
 - **Backend** – build .NET 8 + testy integracyjne xUnit warstwy danych na PostgreSQL
 - **Frontend** – lint, testy jednostkowe i komponentów (Vitest), build, testy e2e i responsywności (Playwright, 375/768/1280 px)
-- **Docker Compose (cały system)** – `docker compose up --build` z `.env.example`; sprawdza db-init, API, frontend, dane demo i test SQL na bazie z Compose
+- **Docker Compose (cały system)** – `docker compose up --build` z `.env.example`; sprawdza db-init, API, frontend, dane demo i test SQL na bazie z Compose oraz testy API w Postmanie (`tests/postman`, Newman)
+
+**Testy API w Postmanie:** kolekcja i instrukcja w [`tests/postman`](tests/postman/README.md).
