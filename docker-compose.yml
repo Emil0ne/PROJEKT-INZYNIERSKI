@@ -12,14 +12,28 @@ services:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    # Tabele i dane demo tworzą migracje EF Core (backend/TravelAssistant.Data):
-    #   dotnet tool restore && dotnet ef database update --project backend/TravelAssistant.Data
+    # Tabele i dane demo tworzy usługa db-init (migracje EF Core + DbTool) przy każdym starcie
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
       start_period: 10s
+
+  # Jednorazowo przy starcie: migracje EF Core + dane demo (bezpieczne przy każdym uruchomieniu)
+  db-init:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: dbtool
+    container_name: travel_assistant_db_init
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      TZ: Europe/Warsaw                          # daty danych demo (Barcelona "w trakcie") wg polskiej daty
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=${POSTGRES_DB:-travel_assistant};Username=${POSTGRES_USER:-dev_user};Password=${POSTGRES_PASSWORD}
 
   api:
     build:
@@ -30,15 +44,33 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      db-init:
+        condition: service_completed_successfully   # API startuje dopiero na gotowej bazie
     environment:
       ASPNETCORE_ENVIRONMENT: Development        # Swagger pod /swagger
       # Bez prawdziwego klucza działa /api/Trips/mock, a /generate zwraca 502
       OpenAI__ApiKey: ${OpenAI__ApiKey:-brak-klucza}
       OpenAI__Model: ${OpenAI__Model:-gpt-4o-mini}
-      # Gotowe pod podpięcie TravelAssistant.Data w API (w sieci Dockera baza = host "postgres")
+      # W sieci Dockera baza = host "postgres"
       ConnectionStrings__Default: Host=postgres;Port=5432;Database=${POSTGRES_DB:-travel_assistant};Username=${POSTGRES_USER:-dev_user};Password=${POSTGRES_PASSWORD}
     ports:
       - "${API_PORT:-5022}:8080"                # ten sam adres co lokalnie: http://localhost:5022
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # adres API widziany z przeglądarki; pusty = tryb demo
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:5022}
+        # klucz MapTiler; pusty = mapa OpenStreetMap
+        VITE_MAPTILER_KEY: ${VITE_MAPTILER_KEY:-}
+    container_name: travel_assistant_frontend
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      # 5173: CORS w API przepuszcza 5173/5174/3000, a klucz map jest ograniczony do localhost:5173
+      - "${FRONTEND_PORT:-5173}:80"
 
 volumes:
   postgres_data:

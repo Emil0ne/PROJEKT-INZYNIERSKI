@@ -124,7 +124,7 @@ jobs:
   # Frontend React + TypeScript
   # ------------------------------------------------------------------
   frontend:
-    name: Frontend (lint + build)
+    name: Frontend (lint, testy, build, e2e)
     runs-on: ubuntu-latest
     needs: detect
     if: needs.detect.outputs.frontend == 'true'
@@ -140,30 +140,82 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - name: Testy jednostkowe i komponentów (Vitest)
+        run: npm test
       - run: npm run build
+      - name: Przeglądarka do testów e2e
+        run: npx playwright install --with-deps chromium
+      - name: Testy e2e i responsywności (375 / 768 / 1280 px)
+        run: npm run test:e2e
+      - name: Raport Playwright (przy błędzie)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report
+            frontend/e2e-results
+          retention-days: 7
 
   # ------------------------------------------------------------------
   # Docker: czy obraz backendu się buduje (backend/Dockerfile)
   # ------------------------------------------------------------------
   docker:
-    name: Docker (obraz API)
+    name: Docker Compose (cały system)
     runs-on: ubuntu-latest
     needs: detect
-    if: needs.detect.outputs.backend == 'true'
+    if: needs.detect.outputs.backend == 'true' && needs.detect.outputs.frontend == 'true'
     steps:
       - uses: actions/checkout@v4
-      - name: Zbuduj obraz API
-        run: docker build -f backend/Dockerfile -t travel-assistant-api:ci backend
-      - name: Uruchom kontener i sprawdź, czy API odpowiada
+      - name: Konfiguracja z .env.example
+        run: cp .env.example .env
+
+      - name: Zbuduj i uruchom cały system (baza, db-init, API, frontend)
+        run: docker compose up -d --build
+
+      - name: Sprawdź, czy wszystko działa
         run: |
-          docker run -d --name api -p 5022:8080 \
-            -e ASPNETCORE_ENVIRONMENT=Development \
-            -e OpenAI__ApiKey=brak-klucza \
-            travel-assistant-api:ci
-          for i in $(seq 1 30); do
-            if curl -sf http://localhost:5022/swagger/v1/swagger.json > /dev/null; then
-              echo "API odpowiada ✅"; exit 0
-            fi
-            sleep 2
-          done
-          echo "API nie wystartowało ❌"; docker logs api; exit 1
+          wait_for() {   # $1 = opis, $2 = adres
+            for i in $(seq 1 60); do
+              if curl -sf "$2" > /dev/null; then echo "✅ $1 odpowiada ($2)"; return 0; fi
+              sleep 2
+            done
+            echo "❌ $1 nie odpowiada ($2)"; return 1
+          }
+          wait_for "API (Swagger)" http://localhost:5022/swagger/v1/swagger.json
+          wait_for "Frontend" http://localhost:5173/
+          wait_for "Frontend – adres podstrony (SPA)" http://localhost:5173/planer
+
+          code=$(docker inspect travel_assistant_db_init --format '{{.State.ExitCode}}')
+          docker logs travel_assistant_db_init
+          if [ "$code" != "0" ]; then echo "❌ db-init zakończył się kodem $code"; exit 1; fi
+          echo "✅ db-init: migracje i dane demo"
+
+          trips=$(docker exec travel_assistant_db psql -U dev_user -d travel_assistant -tAc "select count(*) from trip_plans")
+          echo "Podróże demo w bazie: $trips"
+          test "$trips" -ge 3
+
+      - name: Test bazy (tests/db/test_bazy.sql) na bazie z Docker Compose
+        run: |
+          docker exec -i travel_assistant_db psql -U dev_user -d travel_assistant < tests/db/test_bazy.sql | tee wynik_testu.txt
+          if grep -q "❌" wynik_testu.txt; then exit 1; fi
+          grep -q "testów zaliczonych" wynik_testu.txt
+
+      - name: Testy API w Postmanie (Newman)
+        run: |
+          if ! curl -sf http://localhost:5022/swagger/v1/swagger.json | grep -qi '/api/auth/login'; then
+            echo "::notice::API nie ma jeszcze endpointów logowania – kolekcja Postman pominięta (włączy się po scaleniu backendu)."
+            exit 0
+          fi
+          docker run --rm --network projekt-inzynierski_default \
+            -v "$PWD/tests/postman:/etc/newman" postman/newman:6-alpine \
+            run TravelAssistant.postman_collection.json -e local.postman_environment.json \
+            --env-var baseUrl=http://api:8080 --reporters cli
+
+      - name: Logi kontenerów (przy błędzie)
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Sprzątanie
+        if: always()
+        run: docker compose down -v
